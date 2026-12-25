@@ -1119,10 +1119,63 @@
     // ==========================================
     // DIRECT MULTI-PAGE LANDSCAPE A4 PDF EXPORT
     // ==========================================
-    function exportToPDF() {
+    function getPdfProtectedAreas(container) {
+      const containerTop = container.getBoundingClientRect().top;
+      const areas = [];
+      const addArea = (first, last = first) => {
+        const top = first.getBoundingClientRect().top - containerTop;
+        const bottom = last.getBoundingClientRect().bottom - containerTop;
+        areas.push({ top, bottom });
+      };
+
+      container.querySelectorAll('.pdf-protect').forEach(el => addArea(el));
+      container.querySelectorAll('.section-block').forEach(section => {
+        const header = section.querySelector('.section-header');
+        const rows = section.querySelectorAll('.avartan-wrapper');
+        rows.forEach((row, index) => {
+          addArea(index === 0 && header ? header : row, row);
+        });
+      });
+      return areas;
+    }
+
+    function getPdfPageRanges(canvas, containerWidth, pageRatio, areas) {
+      const scale = canvas.width / Math.ceil(containerWidth);
+      const pageHeight = Math.floor(canvas.width * pageRatio);
+      const protectedAreas = areas.map(area => ({
+        top: Math.max(0, Math.floor(area.top * scale) - 2),
+        bottom: Math.min(canvas.height, Math.ceil(area.bottom * scale) + 2)
+      })).sort((a, b) => a.top - b.top);
+      const ranges = [];
+      let start = 0;
+
+      while (start < canvas.height) {
+        let end = Math.min(start + pageHeight, canvas.height);
+        if (end < canvas.height) {
+          for (let i = protectedAreas.length - 1; i >= 0; i--) {
+            const area = protectedAreas[i];
+            if (area.top < end && area.bottom > end) {
+              end = area.top;
+            }
+          }
+        }
+        if (end <= start) {
+          throw new Error('A notation row is too tall to fit on a PDF page.');
+        }
+        ranges.push({ start, end });
+        start = end;
+      }
+      return ranges;
+    }
+
+    async function exportToPDF() {
       const sheet = document.getElementById('notationSheet');
       const btn = document.getElementById('btnExportPDF');
       const origText = btn.textContent;
+      if (typeof html2pdf === 'undefined') {
+        showToast('PDF export is unavailable. Check your internet connection and try again.');
+        return;
+      }
       btn.disabled = true;
       btn.textContent = 'Creating PDF...';
       sheet.classList.add('pdf-export-mode');
@@ -1134,48 +1187,58 @@
         image: { type: 'jpeg', quality: 0.98 },
         html2canvas: { scale: 2, useCORS: true, logging: false },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
-        pagebreak: {
-          mode: ['css', 'legacy'],
-          avoid: ['.avartan-wrapper', '.pdf-protect']
-        }
+        pagebreak: { mode: [] }
       };
 
-      if (typeof html2pdf !== 'undefined') {
-        html2pdf()
-          .set(opt)
-          .from(sheet)
-          .toPdf()
-          .get('pdf')
-          .then(pdf => {
-            const totalPages = pdf.internal.getNumberOfPages();
-            const pageWidth = pdf.internal.pageSize.getWidth();
-            const pageHeight = pdf.internal.pageSize.getHeight();
-            for (let i = 1; i <= totalPages; i++) {
-              pdf.setPage(i);
-              pdf.setFontSize(8.5);
-              pdf.setTextColor(120);
-              pdf.text(`Swarlipi Studio • ${state.title || 'Untitled'}`, 12, pageHeight - 6, { align: 'left' });
-              pdf.text(`Page ${i} of ${totalPages}`, pageWidth - 12, pageHeight - 6, { align: 'right' });
-            }
-          })
-          .save()
-          .then(() => {
-            sheet.classList.remove('pdf-export-mode');
-            btn.disabled = false;
-            btn.textContent = origText;
-            showToast('PDF downloaded successfully!');
-          })
-          .catch(() => {
-            sheet.classList.remove('pdf-export-mode');
-            btn.disabled = false;
-            btn.textContent = origText;
-            window.print();
-          });
-      } else {
+      let overlay = null;
+      try {
+        const worker = html2pdf().set(opt).from(sheet).toContainer();
+        const container = await worker.get('container');
+        overlay = container.closest('.html2pdf__overlay');
+        const containerWidth = container.getBoundingClientRect().width;
+        const areas = getPdfProtectedAreas(container);
+        const pageSize = await worker.get('pageSize');
+        const canvas = await worker.toCanvas().get('canvas');
+        const ranges = getPdfPageRanges(canvas, containerWidth, pageSize.inner.ratio, areas);
+
+        const makePageCanvas = range => {
+          const page = document.createElement('canvas');
+          page.width = canvas.width;
+          page.height = range.end - range.start;
+          page.getContext('2d').drawImage(canvas, 0, range.start, canvas.width, page.height,
+            0, 0, canvas.width, page.height);
+          return page;
+        };
+
+        const firstPage = makePageCanvas(ranges[0]);
+        const pdf = await html2pdf().set(opt).from(firstPage, 'canvas').toPdf().get('pdf');
+        for (let i = 1; i < ranges.length; i++) {
+          const page = makePageCanvas(ranges[i]);
+          pdf.addPage();
+          pdf.addImage(page.toDataURL('image/jpeg', opt.image.quality), 'JPEG',
+            opt.margin[1], opt.margin[0], pageSize.inner.width,
+            page.height * pageSize.inner.width / page.width);
+        }
+
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        for (let i = 1; i <= ranges.length; i++) {
+          pdf.setPage(i);
+          pdf.setFontSize(8.5);
+          pdf.setTextColor(120);
+          pdf.text('Swarlipi Studio', 12, pageHeight - 6, { align: 'left' });
+          pdf.text(`Page ${i} of ${ranges.length}`, pageWidth - 12, pageHeight - 6, { align: 'right' });
+        }
+        pdf.save(`${safeName}.pdf`);
+        showToast('PDF downloaded successfully!');
+      } catch (error) {
+        console.error('PDF export failed:', error);
+        showToast(error.message || 'PDF export failed. Please try again.');
+      } finally {
+        if (overlay && overlay.isConnected) overlay.remove();
         sheet.classList.remove('pdf-export-mode');
         btn.disabled = false;
         btn.textContent = origText;
-        window.print();
       }
     }
 
