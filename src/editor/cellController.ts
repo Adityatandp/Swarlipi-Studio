@@ -1,0 +1,1027 @@
+import {
+  createId,
+  createNoteNode,
+  getAlterationHint,
+  inferPitchFromText,
+  normalizeAst,
+  toggleAlteration,
+  toggleOctave,
+  type AvartanNode,
+  type CrossBeatMeend,
+  type DocumentStore,
+  type OctaveOffset,
+  type OrnamentId,
+  type ScriptMode,
+  type SwaraAlteration,
+  type SwaraInline,
+  type SwarlipiDocument,
+  type ToastKind,
+} from '../core';
+import { createNoteElement, renderAstFragment, renderAstToContainer } from './astRenderer';
+import { domToAst, sanitizeLyricText } from './domToAst';
+import type { ActiveCellDescriptor, EditorSelectionService, PendingModifiers } from './selection';
+
+export interface CellControllerDeps {
+  store: DocumentStore;
+  selection: EditorSelectionService;
+  toast: (message: string, kind?: ToastKind) => void;
+  getRoot: () => HTMLElement | null;
+}
+
+const PUNCT_OR_SPACE_RE = /^[\s,;:|()[\]{}\-–ऽ]+$/u;
+const LEADING_TOKEN_SPLIT_RE = /^([^\s,;:|()[\]{}\-–ऽ]+)([\s\S]*)$/u;
+
+function isEditableCharBoundaryAtStart(el: HTMLElement): boolean {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return true;
+  const range = sel.getRangeAt(0);
+  if (!range.collapsed) return false;
+  if (!el.contains(range.startContainer)) return true;
+
+  const pre = document.createRange();
+  pre.selectNodeContents(el);
+  pre.setEnd(range.startContainer, range.startOffset);
+  return pre.toString().length === 0;
+}
+
+function isEditableCharBoundaryAtEnd(el: HTMLElement): boolean {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return true;
+  const range = sel.getRangeAt(0);
+  if (!range.collapsed) return false;
+  if (!el.contains(range.endContainer)) return true;
+
+  const post = document.createRange();
+  post.selectNodeContents(el);
+  post.setStart(range.endContainer, range.endOffset);
+  return post.toString().length === 0;
+}
+
+function placeCaretAtNodeOffset(node: Node, offset: number): void {
+  const sel = window.getSelection();
+  if (!sel) return;
+  const range = document.createRange();
+  range.setStart(node, Math.max(0, offset));
+  range.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+/**
+ * Editing engine for all swara, lyric, and freeform Alaap editable cells.
+ * Handles modifier application, multi-char Roman typing, synchronous IME composition,
+ * paste sanitization, Enter blocking, row-locked navigation, and cell-local undo safety.
+ */
+export class CellController {
+  private readonly store: DocumentStore;
+  private readonly selection: EditorSelectionService;
+  private readonly toast: (message: string, kind?: ToastKind) => void;
+  private readonly getRoot: () => HTMLElement | null;
+
+  private dirtyCell: ActiveCellDescriptor | null = null;
+  private pendingMeendStart: { sectionId: string; rowId: string; beatIndex: number } | null = null;
+
+  constructor(deps: CellControllerDeps) {
+    this.store = deps.store;
+    this.selection = deps.selection;
+    this.toast = deps.toast;
+    this.getRoot = deps.getRoot;
+  }
+
+  isCellDirty(el?: HTMLElement | null): boolean {
+    if (!this.dirtyCell || !this.dirtyCell.el.isConnected) {
+      return false;
+    }
+    if (!el) {
+      return true;
+    }
+    return this.dirtyCell.el === el;
+  }
+
+  resetTransientState(): void {
+    this.dirtyCell = null;
+    this.selection.resetForRender();
+  }
+
+  getPendingMeendStart(): { sectionId: string; rowId: string; beatIndex: number } | null {
+    return this.pendingMeendStart;
+  }
+
+  clearPendingMeendStart(): void {
+    this.pendingMeendStart = null;
+  }
+
+  /** Attach all editing & navigation listeners to a contentEditable cell. */
+  bindCell(cellEl: HTMLElement, desc: Omit<ActiveCellDescriptor, 'el'>): void {
+    const fullDesc: ActiveCellDescriptor = { ...desc, el: cellEl };
+
+    cellEl.addEventListener('focus', () => {
+      this.selection.setComposing(false);
+      this.selection.setTypingModifierSpan(null);
+      this.selection.setActiveCell(fullDesc);
+      cellEl.closest('.beat-cell')?.classList.add('selected');
+      if (fullDesc.mode === 'freeform') {
+        cellEl.classList.add('selected');
+      }
+    });
+
+    cellEl.addEventListener('blur', () => {
+      this.selection.setComposing(false);
+      this.selection.setTypingModifierSpan(null);
+      cellEl.closest('.beat-cell')?.classList.remove('selected');
+      if (fullDesc.mode === 'freeform') {
+        cellEl.classList.remove('selected');
+      }
+      this.commitCell(fullDesc, 'push');
+    });
+
+    cellEl.addEventListener('keydown', (e) => this.handleKeydown(e, fullDesc));
+
+    cellEl.addEventListener('beforeinput', (e) => this.handleBeforeInput(e, fullDesc));
+
+    cellEl.addEventListener('compositionstart', () => {
+      this.selection.setComposing(true);
+      this.selection.setTypingModifierSpan(null);
+    });
+
+    cellEl.addEventListener('compositionend', (e) => this.handleCompositionEnd(e, fullDesc));
+
+    cellEl.addEventListener('compositioncancel', () => {
+      // Always reset composing immediately so input is never permanently locked (fixes A10).
+      this.selection.setComposing(false);
+      this.selection.setTypingModifierSpan(null);
+    });
+
+    cellEl.addEventListener('paste', (e) => this.handlePaste(e, fullDesc));
+
+    cellEl.addEventListener('input', () => {
+      this.dirtyCell = fullDesc;
+      this.syncCellToStore(fullDesc, 'none');
+    });
+  }
+
+  /** Commit any currently dirty editable cell to Undo history (e.g. before toolbar Undo). */
+  commitDirtyCell(): boolean {
+    if (!this.dirtyCell || !this.dirtyCell.el.isConnected) {
+      this.dirtyCell = null;
+      return false;
+    }
+    const target = this.dirtyCell;
+    this.dirtyCell = null;
+    this.commitCell(target, 'push');
+    return true;
+  }
+
+  private commitCell(desc: ActiveCellDescriptor, history: 'push' | 'none'): void {
+    if (!desc.el.isConnected) {
+      return;
+    }
+    if (this.dirtyCell && this.dirtyCell.el === desc.el) {
+      this.dirtyCell = null;
+    }
+    this.syncCellToStore(desc, history);
+  }
+
+  private syncCellToStore(desc: ActiveCellDescriptor, history: 'push' | 'none'): void {
+    if (!desc.el.isConnected) {
+      return;
+    }
+
+    if (desc.field === 'lyric') {
+      const sanitized = sanitizeLyricText(desc.el.textContent ?? '');
+      this.store.dispatch(
+        (doc) => this.updateCellInDoc(doc, desc, (cell) => ({ ...cell, lyric: sanitized })),
+        { history, reason: history === 'push' ? 'cell:commit' : 'cell:input' },
+      );
+      return;
+    }
+
+    const ast = domToAst(desc.el);
+    this.store.dispatch(
+      (doc) => this.updateCellInDoc(doc, desc, (cell) => ({ ...cell, swaras: ast })),
+      { history, reason: history === 'push' ? 'cell:commit' : 'cell:input' },
+    );
+  }
+
+  private updateCellInDoc(
+    doc: SwarlipiDocument,
+    desc: ActiveCellDescriptor,
+    updater: (cell: { swaras: SwaraInline[]; lyric: string }) => {
+      swaras: SwaraInline[];
+      lyric: string;
+    },
+  ): SwarlipiDocument {
+    const section = doc.sections.find((s) => s.id === desc.sectionId);
+    if (!section) return doc;
+
+    if (desc.mode === 'freeform') {
+      const line = section.freeformLines?.find((l) => l.id === desc.rowId);
+      if (!line) return doc;
+      const updated = updater({ swaras: line.swaras, lyric: line.lyric });
+      if (
+        updated.lyric === line.lyric &&
+        JSON.stringify(updated.swaras) === JSON.stringify(line.swaras)
+      ) {
+        return doc;
+      }
+      line.swaras = updated.swaras;
+      line.lyric = updated.lyric;
+      doc.meta.updatedAt = new Date().toISOString();
+      return doc;
+    }
+
+    const av = section.avartans.find((a) => a.id === desc.rowId);
+    const beat = av?.beats[desc.beatIndex];
+    if (!beat) return doc;
+    const updated = updater({ swaras: beat.swaras, lyric: beat.lyric });
+    if (
+      updated.lyric === beat.lyric &&
+      JSON.stringify(updated.swaras) === JSON.stringify(beat.swaras)
+    ) {
+      return doc;
+    }
+    beat.swaras = updated.swaras;
+    beat.lyric = updated.lyric;
+    doc.meta.updatedAt = new Date().toISOString();
+    return doc;
+  }
+
+  private handleKeydown(e: KeyboardEvent, desc: ActiveCellDescriptor): void {
+    // Block Enter in single-line cells so browsers never inject <div>/<br> (fixes A11).
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      return;
+    }
+
+    if (desc.mode === 'freeform') {
+      return;
+    }
+
+    // Row-locked ArrowUp / ArrowDown: hop between Swara and Lyric of the same beat.
+    if (e.key === 'ArrowDown' && desc.field === 'swaras') {
+      const target = this.findBeatCell(desc.sectionId, desc.rowId, desc.beatIndex, 'lyric');
+      if (target) {
+        e.preventDefault();
+        target.focus();
+      }
+      return;
+    }
+    if (e.key === 'ArrowUp' && desc.field === 'lyric') {
+      const target = this.findBeatCell(desc.sectionId, desc.rowId, desc.beatIndex, 'swaras');
+      if (target) {
+        e.preventDefault();
+        target.focus();
+      }
+      return;
+    }
+
+    // Row-locked ArrowLeft / ArrowRight when at boundary (or empty cell).
+    if (e.key === 'ArrowRight' && isEditableCharBoundaryAtEnd(desc.el)) {
+      const next = this.findAdjacentInSameRow(desc, 1);
+      if (next) {
+        e.preventDefault();
+        next.focus();
+      }
+      return;
+    }
+    if (e.key === 'ArrowLeft' && isEditableCharBoundaryAtStart(desc.el)) {
+      const prev = this.findAdjacentInSameRow(desc, -1);
+      if (prev) {
+        e.preventDefault();
+        prev.focus();
+      }
+      return;
+    }
+
+    // Clean Tab / Shift+Tab navigation along the SAME row (skips delete/action buttons).
+    if (e.key === 'Tab') {
+      const dir = e.shiftKey ? -1 : 1;
+      const target = this.findAdjacentInSameRow(desc, dir);
+      if (target) {
+        e.preventDefault();
+        target.focus();
+      }
+    }
+  }
+
+  private findBeatCell(
+    sectionId: string,
+    rowId: string,
+    beatIndex: number,
+    field: 'swaras' | 'lyric',
+  ): HTMLElement | null {
+    const scope = this.getRoot() ?? document;
+    const selector = `[data-section-id="${CSS.escape(sectionId)}"][data-row-id="${CSS.escape(rowId)}"][data-beat-index="${beatIndex}"][data-field="${field}"]`;
+    return scope.querySelector<HTMLElement>(selector);
+  }
+
+  private findAdjacentInSameRow(desc: ActiveCellDescriptor, delta: 1 | -1): HTMLElement | null {
+    const scope = this.getRoot() ?? document;
+    const selector = `[data-field="${desc.field}"][contenteditable="true"]`;
+    const all = Array.from(scope.querySelectorAll<HTMLElement>(selector)).filter(
+      (el) => !el.closest('.freeform-line'),
+    );
+    const idx = all.indexOf(desc.el);
+    if (idx === -1) return null;
+    return all[idx + delta] ?? null;
+  }
+
+  private handleBeforeInput(e: InputEvent, desc: ActiveCellDescriptor): void {
+    // Block paragraph/line breaks at beforeinput level too (fixes A11).
+    if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') {
+      e.preventDefault();
+      return;
+    }
+
+    if (desc.field !== 'swaras') {
+      return;
+    }
+
+    if (this.selection.isComposing() || e.isComposing) {
+      return;
+    }
+
+    if (e.inputType !== 'insertText' || !e.data) {
+      return;
+    }
+
+    const activeTypingSpan = this.selection.getTypingModifierSpan();
+    const pending = this.selection.getPendingModifiers();
+    const hasPending = pending.alteration !== 'shuddha' || pending.octave !== 0;
+
+    // Continuing multi-character Roman swara typing inside a single flat modifier span (fixes Bug #2).
+    if (activeTypingSpan && desc.el.contains(activeTypingSpan)) {
+      if (PUNCT_OR_SPACE_RE.test(e.data)) {
+        e.preventDefault();
+        this.selection.setTypingModifierSpan(null);
+        this.selection.clearPendingModifiers();
+        const textNode = document.createTextNode(e.data.replace(/\u00a0/g, ' '));
+        activeTypingSpan.parentNode?.insertBefore(textNode, activeTypingSpan.nextSibling);
+        placeCaretAtNodeOffset(textNode, textNode.nodeValue?.length ?? 0);
+        this.markDirtyAndSync(desc);
+        return;
+      }
+
+      const match = LEADING_TOKEN_SPLIT_RE.exec(e.data);
+      const tokenPart = match?.[1] ?? '';
+      const trailingPart = match?.[2] ?? '';
+
+      if (tokenPart) {
+        e.preventDefault();
+        const singleText = this.ensureSingleTextNode(activeTypingSpan);
+        singleText.nodeValue = (singleText.nodeValue ?? '') + tokenPart;
+        if (trailingPart) {
+          this.selection.setTypingModifierSpan(null);
+          this.selection.clearPendingModifiers();
+          const trailNode = document.createTextNode(trailingPart.replace(/\u00a0/g, ' '));
+          activeTypingSpan.parentNode?.insertBefore(trailNode, activeTypingSpan.nextSibling);
+          placeCaretAtNodeOffset(trailNode, trailNode.nodeValue?.length ?? 0);
+        } else {
+          this.selection.placeCaretAtEnd(singleText);
+        }
+        this.maybeWarnAlteration(
+          singleText.nodeValue ?? '',
+          (activeTypingSpan.dataset['alteration'] as SwaraAlteration | undefined) ?? 'shuddha',
+        );
+        this.markDirtyAndSync(desc);
+      }
+      return;
+    }
+
+    // Starting a brand-new note with pending modifiers.
+    if (!hasPending) {
+      return;
+    }
+
+    if (PUNCT_OR_SPACE_RE.test(e.data)) {
+      // Do not wrap standalone punctuation or whitespace in a modifier span (fixes A18).
+      return;
+    }
+
+    const range = this.selection.getContainedRange(desc.el);
+    if (!range) {
+      return;
+    }
+
+    const match = LEADING_TOKEN_SPLIT_RE.exec(e.data);
+    const tokenPart = match?.[1] ?? e.data;
+    const trailingPart = match?.[2] ?? '';
+
+    e.preventDefault();
+    range.deleteContents();
+
+    const span = createNoteElement(tokenPart, pending.alteration, pending.octave);
+    const frag = document.createDocumentFragment();
+    frag.appendChild(span);
+
+    let trailNode: Text | null = null;
+    if (trailingPart) {
+      trailNode = document.createTextNode(trailingPart.replace(/\u00a0/g, ' '));
+      frag.appendChild(trailNode);
+    }
+
+    range.insertNode(frag);
+
+    if (trailNode) {
+      this.selection.clearPendingModifiers();
+      this.selection.setTypingModifierSpan(null);
+      placeCaretAtNodeOffset(trailNode, trailNode.nodeValue?.length ?? 0);
+    } else {
+      // Clear pending BEFORE storing typingSpan (clearPendingModifiers resets typingSpan).
+      // Keeps caret strictly inside the single flat span's Text node so multi-char Roman never splits!
+      this.selection.clearPendingModifiers();
+      this.selection.setTypingModifierSpan(span);
+      const singleText = this.ensureSingleTextNode(span);
+      this.selection.placeCaretAtEnd(singleText);
+    }
+
+    this.maybeWarnAlteration(tokenPart, pending.alteration);
+    this.markDirtyAndSync(desc);
+  }
+
+  /**
+   * Synchronous `compositionend` handler (NO `setTimeout(..., 0)` — fixes A10!).
+   * Immediately clears composing state and wraps composed text if pending modifiers were active.
+   */
+  private handleCompositionEnd(e: CompositionEvent, desc: ActiveCellDescriptor): void {
+    this.selection.setComposing(false);
+
+    if (desc.field !== 'swaras') {
+      this.markDirtyAndSync(desc);
+      return;
+    }
+
+    const pending = this.selection.getPendingModifiers();
+    const hasPending = pending.alteration !== 'shuddha' || pending.octave !== 0;
+    const composed = (e.data ?? '').replace(/\u00a0/g, ' ');
+
+    if (!hasPending || !composed || PUNCT_OR_SPACE_RE.test(composed)) {
+      this.selection.setTypingModifierSpan(null);
+      this.markDirtyAndSync(desc);
+      return;
+    }
+
+    const range = this.selection.getContainedRange(desc.el);
+    if (!range) {
+      this.selection.clearPendingModifiers();
+      this.markDirtyAndSync(desc);
+      return;
+    }
+
+    const match = LEADING_TOKEN_SPLIT_RE.exec(composed);
+    const tokenPart = match?.[1] ?? composed;
+    const trailingPart = match?.[2] ?? '';
+
+    // Remove the just-inserted composed plain text immediately before the caret if present.
+    if (
+      range.collapsed &&
+      range.startContainer.nodeType === Node.TEXT_NODE &&
+      range.startOffset >= composed.length
+    ) {
+      const txt = range.startContainer as Text;
+      const before = (txt.nodeValue ?? '').slice(
+        range.startOffset - composed.length,
+        range.startOffset,
+      );
+      if (before === composed) {
+        const delRange = document.createRange();
+        delRange.setStart(txt, range.startOffset - composed.length);
+        delRange.setEnd(txt, range.startOffset);
+        delRange.deleteContents();
+      }
+    }
+
+    const span = createNoteElement(tokenPart, pending.alteration, pending.octave);
+    const frag = document.createDocumentFragment();
+    frag.appendChild(span);
+
+    let trailNode: Text | null = null;
+    if (trailingPart) {
+      trailNode = document.createTextNode(trailingPart);
+      frag.appendChild(trailNode);
+    }
+
+    const liveRange = this.selection.getContainedRange(desc.el) ?? range;
+    liveRange.insertNode(frag);
+
+    this.selection.clearPendingModifiers();
+    this.selection.setTypingModifierSpan(null);
+
+    if (trailNode) {
+      placeCaretAtNodeOffset(trailNode, trailNode.nodeValue?.length ?? 0);
+    } else {
+      this.selection.placeCaretAfter(span);
+    }
+
+    this.maybeWarnAlteration(tokenPart, pending.alteration);
+    this.markDirtyAndSync(desc);
+  }
+
+  /** Strictly sanitize paste as plain text only (fixes Bug #8). */
+  private handlePaste(e: ClipboardEvent, desc: ActiveCellDescriptor): void {
+    e.preventDefault();
+    const rawText = e.clipboardData?.getData('text/plain') ?? '';
+    const sanitized = rawText.replace(/\u00a0/g, ' ').replace(/[\r\n]+/g, ' ');
+    if (!sanitized) {
+      return;
+    }
+
+    const range = this.selection.getContainedRange(desc.el);
+    const textNode = document.createTextNode(sanitized);
+
+    if (range) {
+      range.deleteContents();
+      range.insertNode(textNode);
+      placeCaretAtNodeOffset(textNode, textNode.nodeValue?.length ?? 0);
+    } else {
+      desc.el.appendChild(textNode);
+      placeCaretAtNodeOffset(textNode, textNode.nodeValue?.length ?? 0);
+    }
+
+    this.markDirtyAndSync(desc);
+  }
+
+  private ensureSingleTextNode(span: HTMLSpanElement): Text {
+    if (span.childNodes.length === 1 && span.firstChild?.nodeType === Node.TEXT_NODE) {
+      return span.firstChild as Text;
+    }
+    const existing = span.textContent ?? '';
+    while (span.firstChild) {
+      span.removeChild(span.firstChild);
+    }
+    const textNode = document.createTextNode(existing);
+    span.appendChild(textNode);
+    return textNode;
+  }
+
+  private markDirtyAndSync(desc: ActiveCellDescriptor): void {
+    this.dirtyCell = desc;
+    this.syncCellToStore(desc, 'none');
+  }
+
+  private maybeWarnAlteration(rawToken: string, alteration: SwaraAlteration): void {
+    if (alteration === 'shuddha') return;
+    const pitch = inferPitchFromText(rawToken);
+    const hint = getAlterationHint(pitch, alteration);
+    if (hint) {
+      this.toast(hint, 'info');
+    }
+  }
+
+  private requireActiveSwara(): ActiveCellDescriptor | null {
+    const desc = this.selection.getActiveDescriptor();
+    if (!desc || !desc.el.isConnected || desc.field !== 'swaras') {
+      this.selection.clearPendingModifiers();
+      this.toast('Select a swara cell first to apply notation.', 'warning');
+      return null;
+    }
+    return desc;
+  }
+
+  /** Insert a swara syllable with NO spurious trailing space. */
+  insertSwara(label: string): boolean {
+    const desc = this.requireActiveSwara();
+    if (!desc) return false;
+
+    const pending = this.selection.getPendingModifiers();
+    const hasPending = pending.alteration !== 'shuddha' || pending.octave !== 0;
+    const node: Node = hasPending
+      ? createNoteElement(label, pending.alteration, pending.octave)
+      : document.createTextNode(label);
+
+    this.insertNodeAtSelection(desc, node);
+    if (hasPending) {
+      this.maybeWarnAlteration(label, pending.alteration);
+      this.selection.clearPendingModifiers();
+    }
+    this.selection.setTypingModifierSpan(null);
+    this.commitCell(desc, 'push');
+    return true;
+  }
+
+  /** Toggle vikrit alteration (`komal` / `tivra`) on selected notes or pending state. */
+  applyAlteration(alteration: Exclude<SwaraAlteration, 'shuddha'>): boolean {
+    const desc = this.requireActiveSwara();
+    if (!desc) return false;
+
+    const range = this.selection.restoreSwaraSelection();
+    if (range && !range.collapsed) {
+      this.applyModifierToSelection(desc, range, (node) => toggleAlteration(node, alteration));
+      return true;
+    }
+
+    return this.selection.togglePendingAlteration(alteration);
+  }
+
+  /** Toggle octave register (`-2 | -1 | 1 | 2`) on selected notes or pending state. */
+  applyOctave(octave: Exclude<OctaveOffset, 0>): boolean {
+    const desc = this.requireActiveSwara();
+    if (!desc) return false;
+
+    const range = this.selection.restoreSwaraSelection();
+    if (range && !range.collapsed) {
+      this.applyModifierToSelection(desc, range, (node) => toggleOctave(node, octave));
+      return true;
+    }
+
+    return this.selection.togglePendingOctave(octave);
+  }
+
+  private applyModifierToSelection(
+    desc: ActiveCellDescriptor,
+    range: Range,
+    transform: (node: ReturnType<typeof createNoteNode>) => ReturnType<typeof createNoteNode>,
+  ): void {
+    // Capture selected text safely and convert into canonical flat NoteNodes (fixes Bug #6).
+    const selectedText = range.toString().replace(/\u00a0/g, ' ');
+    if (!selectedText.trim()) {
+      return;
+    }
+
+    // Check if the selection maps cleanly onto a single existing .swara-note element.
+    const existingSpan = this.findEnclosingSingleNoteSpan(desc.el, range);
+    if (existingSpan) {
+      const currentAlt =
+        (existingSpan.dataset['alteration'] as SwaraAlteration | undefined) ?? 'shuddha';
+      const currentOctRaw = Number(existingSpan.dataset['octave'] ?? '0');
+      const currentOct: OctaveOffset =
+        currentOctRaw === -2 || currentOctRaw === -1 || currentOctRaw === 1 || currentOctRaw === 2
+          ? currentOctRaw
+          : 0;
+      const baseText = (existingSpan.textContent ?? '').replace(/\u00a0/g, ' ');
+      const updated = transform(
+        createNoteNode(baseText, { alteration: currentAlt, octave: currentOct }),
+      );
+
+      this.maybeWarnAlteration(baseText, updated.alteration);
+
+      if (updated.alteration === 'shuddha' && updated.octave === 0) {
+        const plain = document.createTextNode(baseText);
+        existingSpan.replaceWith(plain);
+        const sel = window.getSelection();
+        if (sel) {
+          const nextRange = document.createRange();
+          nextRange.selectNodeContents(plain);
+          sel.removeAllRanges();
+          sel.addRange(nextRange);
+        }
+      } else {
+        const nextSpan = createNoteElement(baseText, updated.alteration, updated.octave);
+        existingSpan.replaceWith(nextSpan);
+        const sel = window.getSelection();
+        if (sel) {
+          const nextRange = document.createRange();
+          nextRange.selectNodeContents(nextSpan);
+          sel.removeAllRanges();
+          sel.addRange(nextRange);
+        }
+      }
+      this.normalizeAndCommitCell(desc);
+      return;
+    }
+
+    const fragment = range.extractContents();
+    const temp = document.createElement('div');
+    temp.appendChild(fragment);
+    const parsed = domToAst(temp);
+
+    const transformed = this.mapNotesDeep(parsed, (note) => {
+      const next = transform(note);
+      this.maybeWarnAlteration(next.raw, next.alteration);
+      return next;
+    });
+
+    const rendered = renderAstFragment(normalizeAst(transformed));
+    range.insertNode(rendered);
+    this.normalizeAndCommitCell(desc);
+  }
+
+  private mapNotesDeep(
+    nodes: readonly SwaraInline[],
+    fn: (note: ReturnType<typeof createNoteNode>) => ReturnType<typeof createNoteNode>,
+  ): SwaraInline[] {
+    return nodes.map((node): SwaraInline => {
+      if (node.kind === 'note') {
+        return fn(node);
+      }
+      if (node.kind === 'group') {
+        return { ...node, children: this.mapNotesDeep(node.children, fn) };
+      }
+      if (node.kind === 'meend') {
+        return { ...node, children: this.mapNotesDeep(node.children, fn) };
+      }
+      if (node.kind === 'ornament') {
+        return { ...node, children: this.mapNotesDeep(node.children, fn) };
+      }
+      return node;
+    });
+  }
+
+  private findEnclosingSingleNoteSpan(
+    container: HTMLElement,
+    range: Range,
+  ): HTMLSpanElement | null {
+    const startEl =
+      range.startContainer.nodeType === Node.ELEMENT_NODE
+        ? (range.startContainer as Element)
+        : range.startContainer.parentElement;
+    const endEl =
+      range.endContainer.nodeType === Node.ELEMENT_NODE
+        ? (range.endContainer as Element)
+        : range.endContainer.parentElement;
+    if (!startEl || !endEl) return null;
+
+    const startNote = startEl.closest('.swara-note');
+    const endNote = endEl.closest('.swara-note');
+    if (
+      startNote instanceof HTMLSpanElement &&
+      startNote === endNote &&
+      container.contains(startNote) &&
+      startNote.textContent?.trim() === range.toString().trim()
+    ) {
+      return startNote;
+    }
+
+    // Also handle selecting across the span node itself from parent container.
+    if (range.startContainer === range.endContainer && range.endOffset - range.startOffset === 1) {
+      const child = range.startContainer.childNodes[range.startOffset];
+      if (child instanceof HTMLSpanElement && child.classList.contains('swara-note')) {
+        return child;
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Insert a modifier-aware leading (`pre`) or trailing (`post`) Kan grace note.
+   * NEVER overwrites the selected main swara (fixes A17!).
+   */
+  insertKanNote(
+    label: string,
+    position: 'pre' | 'post' = 'pre',
+    modifiers?: PendingModifiers,
+  ): boolean {
+    const desc = this.requireActiveSwara();
+    if (!desc) return false;
+
+    const alt = modifiers?.alteration ?? 'shuddha';
+    const oct = modifiers?.octave ?? 0;
+
+    const kanSpan = document.createElement('span');
+    kanSpan.className = 'swara-kan';
+    kanSpan.dataset['kanPos'] = position;
+
+    if (alt !== 'shuddha' || oct !== 0) {
+      kanSpan.appendChild(createNoteElement(label, alt, oct));
+      this.maybeWarnAlteration(label, alt);
+    } else {
+      kanSpan.appendChild(document.createTextNode(label));
+    }
+
+    const range = this.selection.restoreSwaraSelection();
+    if (range) {
+      // Collapse strictly to start (for pre) or end (for post) so main swara is preserved!
+      const insertRange = range.cloneRange();
+      insertRange.collapse(position === 'pre');
+      insertRange.insertNode(kanSpan);
+      this.selection.placeCaretAfter(kanSpan);
+    } else {
+      desc.el.appendChild(kanSpan);
+      this.selection.placeCaretAfter(kanSpan);
+    }
+
+    this.selection.clearSavedRange();
+    this.commitCell(desc, 'push');
+    return true;
+  }
+
+  /**
+   * Wrap selection (or insert authentic placeholder) in `group`, `meend`, or ornament span.
+   * Strictly verifies swara field and full range containment (fixes Bug #5).
+   */
+  applyWrap(kind: 'group' | 'meend' | OrnamentId, script: ScriptMode): boolean {
+    const desc = this.requireActiveSwara();
+    if (!desc) return false;
+
+    const range = this.selection.restoreSwaraSelection();
+    const wrapper = document.createElement('span');
+
+    if (kind === 'group') {
+      wrapper.className = 'swara-group';
+    } else if (kind === 'meend') {
+      wrapper.className = 'swara-meend';
+    } else {
+      wrapper.className = 'swara-ornament';
+      wrapper.dataset['ornament'] = kind;
+    }
+
+    if (range && !range.collapsed) {
+      const content = range.extractContents();
+      wrapper.appendChild(content);
+      range.insertNode(wrapper);
+      this.selection.placeCaretAfter(wrapper);
+    } else {
+      const placeholder = this.getWrapPlaceholder(kind, script);
+      wrapper.appendChild(document.createTextNode(placeholder));
+      if (range) {
+        range.insertNode(wrapper);
+      } else {
+        desc.el.appendChild(wrapper);
+      }
+      this.selection.placeCaretAfter(wrapper);
+    }
+
+    this.selection.clearSavedRange();
+    this.normalizeAndCommitCell(desc);
+    return true;
+  }
+
+  /** Two-click workflow to add/remove cross-beat SVG Meend arcs across an avartan. */
+  toggleCrossBeatMeend(): boolean {
+    const desc = this.requireActiveSwara();
+    if (!desc || desc.mode !== 'metered') {
+      if (desc?.mode === 'freeform') {
+        this.toast('Cross-beat Meend applies to metered taal beats. Use Meend wrap here.', 'info');
+      }
+      return false;
+    }
+
+    if (!this.pendingMeendStart) {
+      this.pendingMeendStart = {
+        sectionId: desc.sectionId,
+        rowId: desc.rowId,
+        beatIndex: desc.beatIndex,
+      };
+      this.toast(
+        `Meend start marked at beat ${desc.beatIndex + 1}. Select another beat and click Cross-Beat Meend again.`,
+        'info',
+      );
+      return true;
+    }
+
+    const start = this.pendingMeendStart;
+    this.pendingMeendStart = null;
+
+    if (start.sectionId !== desc.sectionId || start.rowId !== desc.rowId) {
+      this.toast('Cross-beat Meend must start and end in the same line.', 'warning');
+      return false;
+    }
+    if (start.beatIndex === desc.beatIndex) {
+      this.toast('Cancelled cross-beat Meend selection.', 'info');
+      return true;
+    }
+
+    const startBeat = Math.min(start.beatIndex, desc.beatIndex);
+    const endBeat = Math.max(start.beatIndex, desc.beatIndex);
+
+    let removed = false;
+    this.store.dispatch(
+      (doc) => {
+        const sec = doc.sections.find((s) => s.id === desc.sectionId);
+        const av: AvartanNode | undefined = sec?.avartans.find((a) => a.id === desc.rowId);
+        if (!av) return doc;
+        const existing = av.meendSpans ?? [];
+        const matchIdx = existing.findIndex(
+          (span) => span.startBeat === startBeat && span.endBeat === endBeat,
+        );
+        if (matchIdx >= 0) {
+          existing.splice(matchIdx, 1);
+          av.meendSpans = existing.length > 0 ? existing : undefined;
+          removed = true;
+        } else {
+          const nextSpan: CrossBeatMeend = {
+            id: createId('meend'),
+            startBeat,
+            endBeat,
+          };
+          av.meendSpans = [...existing, nextSpan];
+        }
+        return doc;
+      },
+      { history: 'push', reason: 'meend:cross-beat' },
+    );
+
+    this.toast(
+      removed
+        ? `Removed cross-beat Meend (${startBeat + 1}–${endBeat + 1}).`
+        : `Added cross-beat Meend (${startBeat + 1}–${endBeat + 1}).`,
+      'success',
+    );
+    return true;
+  }
+
+  /** Insert sustain dash (`-`) or avagraha (`ऽ`). */
+  insertRest(symbol: '-' | 'ऽ'): boolean {
+    const desc = this.selection.getActiveDescriptor();
+    if (!desc || !desc.el.isConnected) {
+      this.toast('Select a cell first.', 'warning');
+      return false;
+    }
+
+    if (desc.field === 'lyric') {
+      if (symbol !== 'ऽ') {
+        this.toast('Sustain dash (-) is for swara cells; use ऽ for lyric holds.', 'info');
+        return false;
+      }
+      this.insertNodeAtSelection(desc, document.createTextNode('ऽ'));
+      this.commitCell(desc, 'push');
+      return true;
+    }
+
+    const span = document.createElement('span');
+    span.className = 'swara-rest';
+    span.textContent = symbol;
+    this.insertNodeAtSelection(desc, span);
+    this.commitCell(desc, 'push');
+    return true;
+  }
+
+  /** Clear active cell contents cleanly. */
+  clearActiveCell(): boolean {
+    const desc = this.selection.getActiveDescriptor();
+    if (!desc || !desc.el.isConnected) {
+      this.toast('Select a cell first to clear.', 'warning');
+      return false;
+    }
+    while (desc.el.firstChild) {
+      desc.el.removeChild(desc.el.firstChild);
+    }
+    this.selection.clearPendingModifiers();
+    this.selection.setTypingModifierSpan(null);
+    this.commitCell(desc, 'push');
+    return true;
+  }
+
+  private getWrapPlaceholder(kind: 'group' | 'meend' | OrnamentId, script: ScriptMode): string {
+    if (kind === 'group') {
+      return script === 'deva' ? 'ग म' : script === 'roman-compact' ? 'G M' : 'Ga Ma';
+    }
+    if (kind === 'meend') {
+      return script === 'deva' ? 'ग रे' : script === 'roman-compact' ? 'G R' : 'Ga Re';
+    }
+    if (kind === 'khatka' || kind === 'murki') {
+      return script === 'deva' ? 'प' : script === 'roman-compact' ? 'P' : 'Pa';
+    }
+    return script === 'deva' ? 'ग' : script === 'roman-compact' ? 'G' : 'Ga';
+  }
+
+  private insertNodeAtSelection(desc: ActiveCellDescriptor, node: Node): void {
+    const range =
+      desc.field === 'swaras'
+        ? this.selection.restoreSwaraSelection()
+        : this.selection.getContainedRange(desc.el);
+
+    if (range) {
+      range.deleteContents();
+      if (desc.field === 'swaras' && range.collapsed) {
+        const containerEl =
+          range.startContainer.nodeType === Node.ELEMENT_NODE
+            ? (range.startContainer as HTMLElement)
+            : range.startContainer.parentElement;
+        const enclosingNote = containerEl?.closest('.swara-note');
+        if (enclosingNote && desc.el.contains(enclosingNote) && enclosingNote !== desc.el) {
+          // If the user typed trailing whitespace inside the note span (common in Chromium),
+          // pull that whitespace out into a sibling text node so spacing stays outside the span.
+          const containerNode = range.startContainer;
+          if (containerNode.nodeType === Node.TEXT_NODE) {
+            const text = containerNode.nodeValue ?? '';
+            const offset = range.startOffset;
+            const before = text.slice(0, offset);
+            const after = text.slice(offset);
+            const trimmedBefore = before.replace(/[\s\u00a0]+$/u, '');
+            const trailingWs = before.slice(trimmedBefore.length);
+            if (trailingWs.length > 0 && after.length === 0) {
+              containerNode.nodeValue = trimmedBefore;
+              const wsNode = document.createTextNode(trailingWs.replace(/\u00a0/g, ' '));
+              enclosingNote.parentNode?.insertBefore(wsNode, enclosingNote.nextSibling);
+              range.setStartAfter(wsNode);
+              range.collapse(true);
+            } else {
+              range.setStartAfter(enclosingNote);
+              range.collapse(true);
+            }
+          } else {
+            range.setStartAfter(enclosingNote);
+            range.collapse(true);
+          }
+        }
+      }
+      range.insertNode(node);
+      this.selection.placeCaretAfter(node);
+    } else {
+      desc.el.appendChild(node);
+      this.selection.placeCaretAfter(node);
+    }
+    this.selection.clearSavedRange();
+  }
+
+  private normalizeAndCommitCell(desc: ActiveCellDescriptor): void {
+    const ast = domToAst(desc.el);
+    renderAstToContainer(desc.el, ast);
+    this.store.dispatch(
+      (doc) => this.updateCellInDoc(doc, desc, (cell) => ({ ...cell, swaras: ast })),
+      { history: 'push', reason: 'cell:modify' },
+    );
+  }
+}

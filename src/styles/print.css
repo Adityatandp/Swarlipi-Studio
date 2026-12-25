@@ -1,0 +1,332 @@
+/* Swarlipi Studio — Vector @media print & Off-Screen Client PDF Stage
+ * Provides crisp A4 landscape parity between native Print (Ctrl+P) and
+ * lazy-loaded html2canvas-pro + jsPDF exports.
+ */
+
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+/* Off-screen fixed-width capture stage used by client PDF exporter (M4) */
+.pdf-export-stage {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 1050px;
+  background: #ffffff;
+  color: #181310;
+  padding: 16px 20px;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Shared clean manuscript formatting for both Print and Client PDF */
+.pdf-export-mode,
+.pdf-export-stage {
+  background: #ffffff !important;
+  border: none !important;
+  box-shadow: none !important;
+  max-width: 100% !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.pdf-export-mode .no-pdf,
+.pdf-export-stage .no-pdf,
+.pdf-export-mode .no-print,
+.pdf-export-stage .no-print {
+  display: none !important;
+}
+
+.pdf-export-mode .print-only,
+.pdf-export-stage .print-only {
+  display: block !important;
+}
+
+.pdf-export-mode .avartan-scroll,
+.pdf-export-stage .avartan-scroll {
+  overflow: visible !important;
+}
+
+.pdf-export-mode .avartan-grid,
+.pdf-export-stage .avartan-grid {
+  min-width: 0 !important;
+  width: 100% !important;
+  border-color: #181310 !important;
+}
+
+.pdf-export-mode .beat-cell.selected,
+.pdf-export-stage .beat-cell.selected {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.pdf-export-mode .cell-lyric:empty::before,
+.pdf-export-stage .cell-lyric:empty::before {
+  content: '';
+}
+
+.pdf-export-mode .cell-swara,
+.pdf-export-stage .cell-swara {
+  padding-top: 1.4em !important;
+  padding-bottom: 1.1em !important;
+}
+
+.pdf-export-mode input,
+.pdf-export-mode select,
+.pdf-export-stage input,
+.pdf-export-stage select {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+.pdf-export-mode .meta-value-print,
+.pdf-export-stage .meta-value-print {
+  display: block !important;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font-size: 0.9rem;
+  color: #181310;
+}
+
+.pdf-export-mode .meta-title-print,
+.pdf-export-stage .meta-title-print {
+  font-family: var(--font-deva);
+  font-size: 1.55rem !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  color: #181310 !important;
+  text-align: center;
+  margin-bottom: 0.35rem;
+}
+
+.pdf-export-mode .section-title-print,
+.pdf-export-stage .section-title-print {
+  font-family: var(--font-deva);
+  font-size: 1.08rem !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  color: #6e1b28 !important;
+}
+
+.pdf-export-mode .meta-control-interactive,
+.pdf-export-stage .meta-control-interactive {
+  display: none !important;
+}
+
+.pdf-export-mode .meta-details[hidden],
+.pdf-export-stage .meta-details[hidden] {
+  display: none !important;
+}
+
+.pdf-export-mode .pdf-protect,
+.pdf-export-mode .avartan-block,
+.pdf-export-mode .avartan-wrapper,
+.pdf-export-stage .pdf-protect,
+.pdf-export-stage .avartan-block,
+.pdf-export-stage .avartan-wrapper {
+  break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.pdf-export-mode .section-header,
+.pdf-export-stage .section-header {
+  break-after: avoid !important;
+  page-break-after: avoid !important;
+}
+
+/* Native Vector Browser Print (@media print) */
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .app-shell {
+    padding-bottom: 0 !important;
+    min-height: auto !important;
+  }
+
+  /* Hide interactive application chrome */
+  .no-print,
+  .no-pdf,
+  .studio-header,
+  .keypad-dock,
+  .modal-backdrop,
+  .toast-container,
+  .line-actions,
+  .section-actions,
+  .add-section-bar,
+  .meta-details-toggle,
+  .meta-actions-row,
+  .meta-rupak-hint {
+    display: none !important;
+  }
+
+  /* Reveal wrapped static print metadata values (fixes A8!) */
+  .print-only {
+    display: block !important;
+  }
+
+  .meta-control-interactive,
+  .section-title-input {
+    display: none !important;
+  }
+
+  .meta-value-print {
+    display: block !important;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    font-size: 0.88rem;
+    color: #111111;
+  }
+
+  .meta-title-print {
+    font-family: var(--font-deva);
+    font-size: 1.5rem !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+    color: #111111 !important;
+    text-align: center;
+    margin-bottom: 0.35rem;
+  }
+
+  .section-title-print {
+    font-family: var(--font-deva);
+    font-size: 1.05rem !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+    color: #6e1b28 !important;
+  }
+
+  .sheet-workspace {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .sheet-paper {
+    background: #ffffff !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 2mm !important;
+    margin: 0 !important;
+  }
+
+  .sheet-paper::before {
+    margin-bottom: 10px;
+    opacity: 0.8;
+  }
+
+  /* Flatten form inputs & hide select dropdown arrows */
+  input,
+  select,
+  textarea {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  select::-ms-expand {
+    display: none;
+  }
+
+  /* Eliminate horizontal scroll & min-width clipping */
+  .avartan-scroll {
+    overflow: visible !important;
+  }
+
+  .avartan-grid {
+    min-width: 0 !important;
+    width: 100% !important;
+    border-color: #111111 !important;
+    border-radius: 6px !important;
+  }
+
+  .beat-cell {
+    border-right-color: #c9bfb2 !important;
+    background: #ffffff !important;
+  }
+
+  .beat-cell.vibhag-start {
+    border-left-color: #111111 !important;
+  }
+
+  .beat-cell.selected {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .cell-num {
+    background: #f8f5f0 !important;
+    color: #4a3f37 !important;
+    border-bottom-color: #d8cfc3 !important;
+  }
+
+  .cell-swara {
+    color: #111111 !important;
+    padding-top: 1.4em !important;
+    padding-bottom: 1.1em !important;
+  }
+
+  .cell-lyric {
+    color: #241c17 !important;
+  }
+
+  .cell-lyric:empty::before {
+    content: '';
+  }
+
+  .cell-symbol {
+    color: #6e1b28 !important;
+    background: #f6efe6 !important;
+    border-top-color: #cbbeb0 !important;
+  }
+
+  .cell-theka {
+    background: #faf6f0 !important;
+    color: #4a3f37 !important;
+  }
+
+  .swara-note::before,
+  .swara-note::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Strict pagination guards */
+  .avartan-block,
+  .avartan-wrapper,
+  .line-row,
+  .freeform-line,
+  .pdf-protect,
+  .notation-legend {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .section-header {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  .notation-legend {
+    background: #faf7f2 !important;
+    border-color: #d6cbc0 !important;
+    color: #3a3029 !important;
+  }
+}

@@ -1,0 +1,621 @@
+import {
+  countTruncatedBeats,
+  resizeDocumentTaal,
+  SA_KEY_OPTIONS,
+  type DocumentMeta,
+  type DocumentStore,
+  type SwarlipiDocument,
+  type TaalRegistry,
+  type ToastKind,
+} from '../core';
+import { RUPAK_NOTATION_NOTE } from '../plugins/builtin-taals';
+import { clearNode, el } from './dom';
+import { icon } from './icons';
+import type { ModalManager } from './modal';
+
+export interface MetadataBarOptions {
+  store: DocumentStore;
+  taals: TaalRegistry;
+  modal: ModalManager;
+  toast: (message: string, kind?: ToastKind) => void;
+}
+
+const FORM_OPTIONS = [
+  '',
+  'Khayal (Vilambit)',
+  'Khayal (Madhya / Drut)',
+  'Dhrupad',
+  'Dhamar',
+  'Thumri',
+  'Dadra',
+  'Tarana',
+  'Gat (Instrumental)',
+  'Bhajan / Devotional',
+  'Ghazal',
+  'Sargam Geet',
+  'Alankar / Practice',
+];
+
+type StringMetaKey = Exclude<keyof DocumentMeta, 'tempoBpm' | 'createdAt' | 'updatedAt'>;
+
+/**
+ * Composition metadata bar:
+ * - Title, Raga, Taal dropdown (all 14 built-in taals + Rupak note), Laya, Composer
+ * - View toggles: Theka bols row, Split 8+8 view, Notation Legend
+ * - Collapsible extended Raga metadata strip (Thaat, Aaroh, Avaroh, Pakad, Vadi/Samvadi, Samay, Form, Scale/Sa, BPM)
+ * - Every `<label>` has matching `for` attribute (accessibility fix)
+ * - Mirrored `.meta-value-print` `.print-only` wrapped text spans (fixes A8 clipping in PDF/print!)
+ * - Undo-tracked edits with `groupKey` coalescing & blur flush (fixes Bug #7!)
+ * - Taal-switch truncation warning modal with Cancel / Truncate (undoable) / Reflow (fixes Bug #10!)
+ */
+export class MetadataBar {
+  readonly element: HTMLElement;
+
+  private readonly store: DocumentStore;
+  private readonly taals: TaalRegistry;
+  private readonly modal: ModalManager;
+  private readonly toast: (message: string, kind?: ToastKind) => void;
+
+  private readonly titleInput: HTMLInputElement;
+  private readonly titlePrint: HTMLElement;
+  private readonly taalSelect: HTMLSelectElement;
+  private readonly taalPrint: HTMLElement;
+  private readonly rupakHint: HTMLElement;
+  private readonly thekaToggle: HTMLInputElement;
+  private readonly splitToggle: HTMLInputElement;
+  private readonly legendToggle: HTMLInputElement;
+  private readonly detailsToggle: HTMLButtonElement;
+  private readonly detailsPanel: HTMLElement;
+
+  private readonly stringInputs = new Map<StringMetaKey, HTMLInputElement>();
+  private readonly stringPrints = new Map<StringMetaKey, HTMLElement>();
+  private readonly formSelect: HTMLSelectElement;
+  private readonly formPrint: HTMLElement;
+  private readonly keySelect: HTMLSelectElement;
+  private readonly keyPrint: HTMLElement;
+  private readonly bpmInput: HTMLInputElement;
+  private readonly bpmPrint: HTMLElement;
+
+  constructor(options: MetadataBarOptions) {
+    this.store = options.store;
+    this.taals = options.taals;
+    this.modal = options.modal;
+    this.toast = options.toast;
+
+    // Title row
+    const titleLabel = el('label', {
+      htmlFor: 'metaTitle',
+      className: 'sr-only',
+      text: 'Composition title',
+    });
+    this.titleInput = el('input', {
+      id: 'metaTitle',
+      type: 'text',
+      className: 'meta-title-input meta-control-interactive',
+      lang: 'hi',
+      placeholder: 'Untitled Bandish / Composition…',
+      on: {
+        input: () => this.updateStringMeta('title', this.titleInput.value),
+        blur: () => this.store.flushHistoryGroup(),
+      },
+    });
+    this.titlePrint = el('h1', {
+      className: 'meta-value-print print-only meta-title-print',
+      lang: 'hi',
+    });
+    this.stringInputs.set('title', this.titleInput);
+    this.stringPrints.set('title', this.titlePrint);
+
+    // Core grid fields
+    const ragaField = this.buildTextField(
+      'metaRaga',
+      'Raga',
+      'raga',
+      'e.g. Yaman, Bhairavi…',
+      true,
+    );
+    const layaField = this.buildTextField('metaLaya', 'Laya / Tempo', 'laya', 'e.g. Madhya Laya');
+    const composerField = this.buildTextField(
+      'metaComposer',
+      'Composer / Artist',
+      'composer',
+      'e.g. Pt. Bhatkhande',
+      true,
+    );
+
+    // Taal select
+    this.taalSelect = el('select', {
+      id: 'metaTaal',
+      className: 'meta-select meta-control-interactive',
+      on: { change: () => this.handleTaalSelection(this.taalSelect.value) },
+    });
+    this.taalPrint = el('span', { className: 'meta-value-print print-only' });
+    this.rupakHint = el('p', {
+      className: 'meta-rupak-hint',
+      hidden: true,
+      text: RUPAK_NOTATION_NOTE,
+    });
+    this.populateTaalOptions();
+
+    const taalField = el('div', {
+      className: 'meta-field',
+      children: [
+        el('label', { htmlFor: 'metaTaal', className: 'meta-label', text: 'Taal' }),
+        this.taalSelect,
+        this.taalPrint,
+      ],
+    });
+
+    // Display preference toggles (Theka row, 8+8 split, Legend)
+    this.thekaToggle = el('input', {
+      id: 'prefThekaRow',
+      type: 'checkbox',
+      on: {
+        change: () =>
+          this.store.dispatch(
+            (doc) => {
+              doc.preferences = { ...doc.preferences, showThekaRow: this.thekaToggle.checked };
+              return doc;
+            },
+            { history: 'none', reason: 'pref:theka' },
+          ),
+      },
+    });
+    this.splitToggle = el('input', {
+      id: 'prefSplit16',
+      type: 'checkbox',
+      on: {
+        change: () =>
+          this.store.dispatch(
+            (doc) => {
+              doc.preferences = { ...doc.preferences, compactSplit16: this.splitToggle.checked };
+              return doc;
+            },
+            { history: 'none', reason: 'pref:split' },
+          ),
+      },
+    });
+    this.legendToggle = el('input', {
+      id: 'prefShowLegend',
+      type: 'checkbox',
+      checked: true,
+      on: {
+        change: () =>
+          this.store.dispatch(
+            (doc) => {
+              doc.preferences = {
+                ...doc.preferences,
+                showNotationLegend: this.legendToggle.checked,
+              };
+              return doc;
+            },
+            { history: 'none', reason: 'pref:legend' },
+          ),
+      },
+    });
+
+    const prefsBar = el('div', {
+      className: 'meta-prefs-bar no-print',
+      attrs: { role: 'group', 'aria-label': 'Display options' },
+      children: [
+        el('label', {
+          htmlFor: 'prefThekaRow',
+          className: 'meta-toggle-label',
+          children: [this.thekaToggle, ' Show Theka bols'],
+        }),
+        el('label', {
+          htmlFor: 'prefSplit16',
+          className: 'meta-toggle-label',
+          children: [this.splitToggle, ' Split 8+8 view'],
+        }),
+        el('label', {
+          htmlFor: 'prefShowLegend',
+          className: 'meta-toggle-label',
+          children: [this.legendToggle, ' Notation legend'],
+        }),
+      ],
+    });
+
+    // Collapsible extended Raga metadata strip
+    this.detailsPanel = el('div', {
+      id: 'metaExtendedDetails',
+      className: 'meta-details',
+      hidden: true,
+    });
+
+    this.detailsToggle = el('button', {
+      id: 'btnMetaDetails',
+      type: 'button',
+      className: 'meta-details-toggle no-print',
+      attrs: {
+        'aria-expanded': 'false',
+        'aria-controls': 'metaExtendedDetails',
+      },
+      on: { click: () => this.toggleDetails() },
+      children: [icon('chevronDown', { size: 14 }), 'Raga & Performance Details'],
+    });
+
+    this.formSelect = el('select', {
+      id: 'metaForm',
+      className: 'meta-select meta-control-interactive',
+      on: {
+        change: () => {
+          this.updateStringMeta('form', this.formSelect.value);
+          this.store.flushHistoryGroup();
+        },
+      },
+      children: FORM_OPTIONS.map((opt) =>
+        el('option', { value: opt, text: opt || '— Select form —' }),
+      ),
+    });
+    this.formPrint = el('span', { className: 'meta-value-print print-only' });
+
+    this.keySelect = el('select', {
+      id: 'metaKeySa',
+      className: 'meta-select meta-control-interactive',
+      on: {
+        change: () => {
+          this.updateStringMeta('keySa', this.keySelect.value);
+          this.store.flushHistoryGroup();
+        },
+      },
+      children: [
+        el('option', { value: '', text: '— Select Sa —' }),
+        ...SA_KEY_OPTIONS.map((opt) => el('option', { value: opt.key, text: opt.label })),
+      ],
+    });
+    this.keyPrint = el('span', { className: 'meta-value-print print-only' });
+
+    this.bpmInput = el('input', {
+      id: 'metaBpm',
+      type: 'number',
+      className: 'meta-input meta-control-interactive',
+      placeholder: 'e.g. 120',
+      attrs: { min: 20, max: 320, step: 1 },
+      on: {
+        input: () => this.updateBpm(this.bpmInput.value),
+        blur: () => this.store.flushHistoryGroup(),
+      },
+    });
+    this.bpmPrint = el('span', { className: 'meta-value-print print-only' });
+
+    this.detailsPanel.appendChild(
+      el('div', {
+        className: 'meta-grid meta-grid-wide',
+        children: [
+          this.buildTextField('metaThaat', 'Thaat', 'thaat', 'e.g. Kalyan'),
+          this.buildTextField('metaVadi', 'Vadi', 'vadi', 'e.g. Ga (ग)', true),
+          this.buildTextField('metaSamvadi', 'Samvadi', 'samvadi', 'e.g. Ni (नि)', true),
+          this.buildTextField('metaSamay', 'Samay (Time)', 'samay', 'e.g. 1st Prahar of night'),
+          el('div', {
+            className: 'meta-field',
+            children: [
+              el('label', { htmlFor: 'metaForm', className: 'meta-label', text: 'Form / Genre' }),
+              this.formSelect,
+              this.formPrint,
+            ],
+          }),
+          el('div', {
+            className: 'meta-field',
+            children: [
+              el('label', { htmlFor: 'metaKeySa', className: 'meta-label', text: 'Scale / Sa' }),
+              this.keySelect,
+              this.keyPrint,
+            ],
+          }),
+          el('div', {
+            className: 'meta-field',
+            children: [
+              el('label', { htmlFor: 'metaBpm', className: 'meta-label', text: 'BPM' }),
+              this.bpmInput,
+              this.bpmPrint,
+            ],
+          }),
+          this.buildTextField(
+            'metaAaroh',
+            'Aaroh',
+            'aaroh',
+            'e.g. नि़ रे ग म॑ ध नि सां',
+            true,
+            'meta-field-span-2',
+          ),
+          this.buildTextField(
+            'metaAvaroh',
+            'Avaroh',
+            'avaroh',
+            'e.g. सां नि ध प म॑ ग रे सा',
+            true,
+            'meta-field-span-2',
+          ),
+          this.buildTextField(
+            'metaPakad',
+            'Pakad',
+            'pakad',
+            'e.g. नि़ रे ग, म॑ प, ग रे, नि़ रे सा',
+            true,
+            'meta-field-span-2',
+          ),
+        ],
+      }),
+    );
+
+    this.element = el('section', {
+      className: 'metadata-panel',
+      attrs: { 'aria-label': 'Composition metadata' },
+      children: [
+        el('div', {
+          className: 'meta-title-row',
+          children: [titleLabel, this.titleInput, this.titlePrint],
+        }),
+        el('div', {
+          className: 'meta-grid',
+          children: [ragaField, taalField, layaField, composerField],
+        }),
+        this.rupakHint,
+        el('div', {
+          className: 'meta-actions-row',
+          children: [this.detailsToggle, prefsBar],
+        }),
+        this.detailsPanel,
+      ],
+    });
+  }
+
+  populateTaalOptions(): void {
+    const prevValue = this.taalSelect.value;
+    clearNode(this.taalSelect);
+    const list = this.taals.list();
+    for (const taal of list) {
+      const option = el('option', {
+        value: taal.id,
+        text: `${taal.name} — ${taal.beats} matras`,
+      });
+      if (taal.note) {
+        option.title = taal.note;
+      }
+      this.taalSelect.appendChild(option);
+    }
+    if (prevValue && this.taals.has(prevValue)) {
+      this.taalSelect.value = prevValue;
+    }
+  }
+
+  syncFromDocument(doc: SwarlipiDocument): void {
+    const activeEl = document.activeElement;
+
+    for (const [key, input] of this.stringInputs.entries()) {
+      const val = doc.meta[key] ?? '';
+      if (activeEl !== input) {
+        input.value = val;
+      }
+      const printEl = this.stringPrints.get(key);
+      if (printEl) {
+        printEl.textContent = val;
+      }
+    }
+
+    const taal = doc.taal.custom ?? this.taals.get(doc.taal.id) ?? this.taals.get('teentaal');
+    if (taal) {
+      if (this.taalSelect.value !== taal.id && this.taals.has(taal.id)) {
+        this.taalSelect.value = taal.id;
+      }
+      this.taalPrint.textContent = `${taal.name} (${taal.beats} matras)`;
+      this.rupakHint.hidden = taal.id !== 'rupak';
+    }
+
+    const formVal = doc.meta.form ?? '';
+    if (activeEl !== this.formSelect) {
+      this.formSelect.value = formVal;
+    }
+    this.formPrint.textContent = formVal;
+
+    const keyVal = doc.meta.keySa ?? '';
+    if (activeEl !== this.keySelect) {
+      this.keySelect.value = keyVal;
+    }
+    const keyOpt = SA_KEY_OPTIONS.find((o) => o.key === keyVal);
+    this.keyPrint.textContent = keyOpt ? keyOpt.label : keyVal;
+
+    const bpmStr = doc.meta.tempoBpm !== undefined ? String(doc.meta.tempoBpm) : '';
+    if (activeEl !== this.bpmInput) {
+      this.bpmInput.value = bpmStr;
+    }
+    this.bpmPrint.textContent = bpmStr ? `${bpmStr} BPM` : '';
+
+    this.thekaToggle.checked = Boolean(doc.preferences?.showThekaRow);
+    this.splitToggle.checked = Boolean(doc.preferences?.compactSplit16);
+    this.legendToggle.checked = doc.preferences?.showNotationLegend !== false;
+  }
+
+  private buildTextField(
+    id: string,
+    labelText: string,
+    key: StringMetaKey,
+    placeholder: string,
+    hindi = false,
+    extraClass?: string,
+  ): HTMLElement {
+    const input = el('input', {
+      id,
+      type: 'text',
+      className: 'meta-input meta-control-interactive',
+      placeholder,
+      lang: hindi ? 'hi' : undefined,
+      on: {
+        input: () => this.updateStringMeta(key, input.value),
+        blur: () => this.store.flushHistoryGroup(),
+      },
+    });
+    const printVal = el('span', {
+      className: 'meta-value-print print-only',
+      lang: hindi ? 'hi' : undefined,
+    });
+    this.stringInputs.set(key, input);
+    this.stringPrints.set(key, printVal);
+
+    return el('div', {
+      className: extraClass ? `meta-field ${extraClass}` : 'meta-field',
+      children: [
+        el('label', { htmlFor: id, className: 'meta-label', text: labelText }),
+        input,
+        printVal,
+      ],
+    });
+  }
+
+  private updateStringMeta(key: StringMetaKey, value: string): void {
+    const printEl = this.stringPrints.get(key);
+    if (printEl) {
+      printEl.textContent = value;
+    }
+    this.store.dispatch(
+      (doc) => {
+        if ((doc.meta[key] ?? '') === value) {
+          return doc;
+        }
+        doc.meta[key] = value;
+        doc.meta.updatedAt = new Date().toISOString();
+        return doc;
+      },
+      {
+        history: 'push',
+        groupKey: `meta:${key}`,
+        reason: `meta:${key}`,
+      },
+    );
+  }
+
+  private updateBpm(raw: string): void {
+    const trimmed = raw.trim();
+    const num = trimmed === '' ? undefined : Number(trimmed);
+    const valid =
+      num !== undefined && Number.isFinite(num) && num > 0 ? Math.round(num) : undefined;
+    this.bpmPrint.textContent = valid !== undefined ? `${valid} BPM` : '';
+
+    this.store.dispatch(
+      (doc) => {
+        if (doc.meta.tempoBpm === valid) {
+          return doc;
+        }
+        if (valid !== undefined) {
+          doc.meta.tempoBpm = valid;
+        } else {
+          delete doc.meta.tempoBpm;
+        }
+        doc.meta.updatedAt = new Date().toISOString();
+        return doc;
+      },
+      {
+        history: 'push',
+        groupKey: 'meta:tempoBpm',
+        reason: 'meta:tempoBpm',
+      },
+    );
+  }
+
+  private toggleDetails(): void {
+    const isHidden = this.detailsPanel.hidden;
+    this.detailsPanel.hidden = !isHidden;
+    this.detailsToggle.setAttribute('aria-expanded', String(isHidden));
+    clearNode(this.detailsToggle);
+    this.detailsToggle.append(
+      icon(isHidden ? 'chevronUp' : 'chevronDown', { size: 14 }),
+      'Raga & Performance Details',
+    );
+  }
+
+  private handleTaalSelection(nextTaalId: string): void {
+    const targetTaal = this.taals.get(nextTaalId);
+    if (!targetTaal) {
+      return;
+    }
+
+    const currentDoc = this.store.getState();
+    const previousTaalId = currentDoc.taal.id;
+    if (nextTaalId === previousTaalId && !currentDoc.taal.custom) {
+      return;
+    }
+
+    const impact = countTruncatedBeats(currentDoc, targetTaal.beats);
+    if (!impact.hasContent) {
+      const next = resizeDocumentTaal(
+        currentDoc,
+        { id: targetTaal.id },
+        targetTaal.beats,
+        'truncate',
+      );
+      this.store.dispatch(next, { history: 'push', reason: 'taal:change' });
+      this.toast(`Switched to ${targetTaal.name} (${targetTaal.beats} matras).`, 'success');
+      return;
+    }
+
+    // Warn before silently truncating user notation (fixes Bug #10!).
+    const body = el('div', {
+      children: [
+        el('p', {
+          text: `Switching to ${targetTaal.name} (${targetTaal.beats} matras) affects ${impact.affectedBeats} filled beat(s) across ${impact.affectedAvartans} line(s) in ${impact.affectedSections} section(s).`,
+        }),
+        el('p', {
+          style: { marginTop: '0.6rem' },
+          text: 'Choose how to proceed. You can also Undo immediately afterward with Ctrl+Z.',
+        }),
+      ],
+    });
+
+    this.modal.open({
+      id: 'taalSwitchModal',
+      title: 'Change Taal — Existing Beats Affected',
+      body,
+      onClose: () => {
+        // Restore dropdown if dismissed without committing.
+        const latest = this.store.getState();
+        this.taalSelect.value = latest.taal.id;
+      },
+      actions: [
+        {
+          label: 'Cancel',
+          variant: 'secondary',
+          onClick: () => {
+            this.taalSelect.value = previousTaalId;
+          },
+        },
+        {
+          label: 'Truncate (Undoable)',
+          variant: 'danger',
+          onClick: () => {
+            const latest = this.store.getState();
+            const next = resizeDocumentTaal(
+              latest,
+              { id: targetTaal.id },
+              targetTaal.beats,
+              'truncate',
+            );
+            this.store.dispatch(next, { history: 'push', reason: 'taal:change' });
+            this.toast(
+              `Switched to ${targetTaal.name} (${targetTaal.beats} matras). Press Undo (Ctrl+Z) to restore dropped beats.`,
+              'warning',
+            );
+          },
+        },
+        {
+          label: 'Reflow (Keep All Notes)',
+          variant: 'primary',
+          onClick: () => {
+            const latest = this.store.getState();
+            const next = resizeDocumentTaal(
+              latest,
+              { id: targetTaal.id },
+              targetTaal.beats,
+              'reflow',
+            );
+            this.store.dispatch(next, { history: 'push', reason: 'taal:change' });
+            this.toast(
+              `Reflowed composition into ${targetTaal.name} (${targetTaal.beats} matras) — all notes preserved.`,
+              'success',
+            );
+          },
+        },
+      ],
+    });
+  }
+}

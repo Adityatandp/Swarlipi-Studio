@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Swarlipi Studio">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8b2635" />
+      <stop offset="100%" stop-color="#5d1621" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#e7c998" />
+      <stop offset="50%" stop-color="#faf6f0" />
+      <stop offset="100%" stop-color="#e7c998" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded maroon manuscript tile -->
+  <rect width="512" height="512" rx="108" fill="url(#bg)" />
+
+  <!-- Subtle concentric tanpura resonance border -->
+  <rect
+    x="34"
+    y="34"
+    width="444"
+    height="444"
+    rx="80"
+    fill="none"
+    stroke="#faf6f0"
+    stroke-opacity="0.22"
+    stroke-width="6"
+  />
+
+  <!-- Delicate top Meend arc motif -->
+  <path
+    d="M 152 132 Q 256 76 360 132"
+    fill="none"
+    stroke="url(#gold)"
+    stroke-width="9"
+    stroke-linecap="round"
+    stroke-opacity="0.88"
+  />
+
+  <!-- Subtle tanpura string lines behind glyph -->
+  <g stroke="#faf6f0" stroke-opacity="0.14" stroke-width="3">
+    <line x1="214" y1="112" x2="214" y2="418" />
+    <line x1="256" y1="100" x2="256" y2="424" />
+    <line x1="298" y1="112" x2="298" y2="418" />
+  </g>
+
+  <!-- Devanagari सा emblem -->
+  <text
+    x="256"
+    y="328"
+    text-anchor="middle"
+    fill="#faf6f0"
+    font-family="'Noto Sans Devanagari', 'FreeSans', sans-serif"
+    font-size="224"
+    font-weight="700"
+  >सा</text>
+
+  <!-- Subtle bottom Ardhachandra crescent & tonic dot -->
+  <path
+    d="M 164 388 Q 256 436 348 388"
+    fill="none"
+    stroke="url(#gold)"
+    stroke-width="9"
+    stroke-linecap="round"
+    stroke-opacity="0.88"
+  />
+  <circle cx="256" cy="434" r="9" fill="#e7c998" />
+</svg>

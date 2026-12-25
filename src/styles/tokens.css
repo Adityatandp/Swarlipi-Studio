@@ -1,0 +1,110 @@
+/* Swarlipi Studio — Design System Tokens
+ * Calm, editorial Hindustani classical manuscript palette.
+ * Future themes override these semantic custom properties via [data-theme="..."].
+ */
+
+:root {
+  /* Surfaces (warm ivory / parchment paper) */
+  --bg-canvas: #f5eee3;
+  --bg-parchment: #faf6f0;
+  --bg-sheet: #fdfbf7;
+  --bg-surface: #f2eadc;
+  --bg-surface-hover: #eae0ce;
+  --bg-elevated: #ffffff;
+  --bg-cell-meta: #fcf9f4;
+  --bg-cell-symbol: #f7efe3;
+  --bg-cell-theka: #f3ebde;
+  --bg-cell-selected: #fff4e6;
+  --bg-dock: rgba(253, 251, 247, 0.94);
+
+  /* Ink (deep charcoal & warm sepia neutrals) */
+  --ink-primary: #231b16;
+  --ink-secondary: #3f3129;
+  --ink-muted: #645348;
+  --ink-subtle: #8b796b;
+  --ink-placeholder: #cabaa9;
+  --ink-inverse: #fdfbf7;
+
+  /* Brand & Accent — Classic Maroon */
+  --accent-maroon: #7a1f2d;
+  --accent-maroon-hover: #5d1621;
+  --accent-maroon-deep: #4c111b;
+  --accent-maroon-soft: #f6e7e9;
+
+  /* Highlight — Subtle Saffron */
+  --accent-saffron: #b45309;
+  --accent-saffron-soft: #fef3c7;
+  --accent-saffron-ring: #d97706;
+
+  /* Status — Sage (Saved), Danger (Error) */
+  --accent-sage: #1f6f50;
+  --accent-sage-soft: #e6f4ee;
+  --accent-danger: #a61b29;
+  --accent-danger-soft: #fdecec;
+
+  /* Borders & Hairlines */
+  --border-hairline: #e8ded1;
+  --border-subtle: #ded2c2;
+  --border-strong: #c8b8a4;
+  --border-grid: #2c2019;
+  --border-vibhag: #231b16;
+
+  /* Typography */
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-deva: 'Noto Sans Devanagari', 'Inter', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-2xs: 0.6875rem; /* 11px */
+  --text-xs: 0.75rem; /* 12px */
+  --text-sm: 0.875rem; /* 14px */
+  --text-base: 1rem; /* 16px */
+  --text-lg: 1.125rem; /* 18px */
+  --text-xl: 1.375rem; /* 22px */
+  --text-2xl: 1.75rem; /* 28px */
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-pill: 9999px;
+
+  /* Elevation */
+  --shadow-xs: 0 1px 2px rgba(35, 27, 22, 0.06);
+  --shadow-sm: 0 2px 6px rgba(35, 27, 22, 0.08);
+  --shadow-md: 0 6px 20px rgba(35, 27, 22, 0.1);
+  --shadow-lg: 0 18px 48px rgba(35, 27, 22, 0.18);
+  --shadow-sheet: 0 1px 2px rgba(35, 27, 22, 0.06), 0 12px 32px rgba(35, 27, 22, 0.07);
+  --shadow-dock: 0 -4px 20px rgba(35, 27, 22, 0.08);
+
+  /* Layout metrics */
+  --content-max-width: 1280px;
+  --header-height: 60px;
+  --dock-clearance: 164px;
+  --dock-clearance-mobile: 180px;
+
+  /* Z-index layers */
+  --z-base: 1;
+  --z-meend: 2;
+  --z-cell-selected: 5;
+  --z-sticky-header: 40;
+  --z-keypad-dock: 50;
+  --z-toast: 80;
+  --z-modal: 100;
+
+  /* Motion */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+}
