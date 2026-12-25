@@ -195,6 +195,11 @@
       color: #2c1e16;
     }
 
+    .tivra .dot-above::before, .tivra .taar::before,
+    .dot-above .tivra::before, .taar .tivra::before {
+      top: -1.2em;
+    }
+
     .dot-below, .mandra {
       display: inline-block;
       position: relative;
@@ -265,6 +270,18 @@
     /* Keep keypad controls clear of device home indicators. */
     .keypad-dock {
       padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .keypad-dock button[aria-pressed="true"] {
+      background: #7a1f2d;
+      border-color: #7a1f2d;
+      color: #fff;
+      box-shadow: 0 0 0 2px #d97706;
+    }
+
+    .keypad-dock button[aria-pressed="true"] * {
+      color: inherit;
+      border-color: currentColor;
     }
 
     /* Hide scrollbar cleanly for mobile keypad */
@@ -504,16 +521,16 @@
       <!-- Modifiers Row -->
       <div class="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
         <div class="flex items-center gap-1.5 shrink-0">
-          <button onpointerdown="rememberSwaraSelection()" onclick="applyModifier('komal')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-parchment-300 text-xs font-semibold text-maroon-900 transition shrink-0" title="Komal underline">
+          <button data-modifier="komal" aria-pressed="false" onpointerdown="rememberSwaraSelection()" onclick="applyModifier('komal')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-parchment-300 text-xs font-semibold text-maroon-900 transition shrink-0" title="Komal underline">
             <span class="border-b-2 border-maroon-800 pb-0.5">Komal</span>
           </button>
-          <button onpointerdown="rememberSwaraSelection()" onclick="applyModifier('tivra')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-parchment-300 text-xs font-semibold text-maroon-900 transition shrink-0" title="Tivra Ma (vertical bar above)">
+          <button data-modifier="tivra" aria-pressed="false" onpointerdown="rememberSwaraSelection()" onclick="applyModifier('tivra')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-parchment-300 text-xs font-semibold text-maroon-900 transition shrink-0" title="Tivra Ma (vertical bar above)">
             Tivra <span class="text-maroon-800 font-bold">म॑</span>
           </button>
-          <button onpointerdown="rememberSwaraSelection()" onclick="applyModifier('taar')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-parchment-300 text-xs font-semibold text-maroon-900 transition shrink-0" title="Taar Saptak (dot above)">
+          <button data-modifier="taar" aria-pressed="false" onpointerdown="rememberSwaraSelection()" onclick="applyModifier('taar')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-parchment-300 text-xs font-semibold text-maroon-900 transition shrink-0" title="Taar Saptak (dot above)">
             Taar <span class="font-bold">˙</span>
           </button>
-          <button onpointerdown="rememberSwaraSelection()" onclick="applyModifier('mandra')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-parchment-300 text-xs font-semibold text-maroon-900 transition shrink-0" title="Mandra Saptak (dot below)">
+          <button data-modifier="mandra" aria-pressed="false" onpointerdown="rememberSwaraSelection()" onclick="applyModifier('mandra')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-parchment-300 text-xs font-semibold text-maroon-900 transition shrink-0" title="Mandra Saptak (dot below)">
             Mandra <span class="font-bold">.</span>
           </button>
           <button onclick="insertText('ऽ')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 border border-parchment-300 text-xs font-semibold text-maroon-900 transition shrink-0" title="Avagraha">
@@ -573,7 +590,7 @@
         <div class="flex justify-between py-1.5 border-b border-parchment-200"><span>Move between beats</span><kbd class="bg-white border border-parchment-300 px-2 py-0.5 rounded font-mono text-xs">Tab / Shift+Tab</kbd></div>
         <div class="flex justify-between py-1.5 border-b border-parchment-200"><span>Undo last edit</span><kbd class="bg-white border border-parchment-300 px-2 py-0.5 rounded font-mono text-xs">Ctrl + Z</kbd></div>
         <div class="flex justify-between py-1.5 border-b border-parchment-200"><span>Redo last edit</span><kbd class="bg-white border border-parchment-300 px-2 py-0.5 rounded font-mono text-xs">Ctrl + Y</kbd></div>
-        <div class="flex justify-between py-1.5 border-b border-parchment-200"><span>Select text + click Komal/Taar/Mandra</span><kbd class="bg-white border border-parchment-300 px-2 py-0.5 rounded font-mono text-xs">Format note</kbd></div>
+        <div class="flex justify-between gap-2 py-1.5 border-b border-parchment-200"><span>Select a note, or choose modifiers before entering the next note</span><kbd class="bg-white border border-parchment-300 px-2 py-0.5 rounded font-mono text-xs">Format note</kbd></div>
         <div class="flex justify-between py-1.5 border-b border-parchment-200"><span>Group (◡ अर्धचंद्र bottom arc)</span><kbd class="bg-white border border-parchment-300 px-2 py-0.5 rounded font-mono text-xs">Select → Group</kbd></div>
         <div class="flex justify-between py-1.5 border-b border-parchment-200"><span>Meend (⌒ मींड top glide arc)</span><kbd class="bg-white border border-parchment-300 px-2 py-0.5 rounded font-mono text-xs">Select → Meend</kbd></div>
         <div class="flex justify-between py-1.5 border-b border-parchment-200"><span>Kan (superscript grace note)</span><kbd class="bg-white border border-parchment-300 px-2 py-0.5 rounded font-mono text-xs">Click Kan → pick note</kbd></div>
@@ -634,6 +651,9 @@
     let historyIndex = 0;
     let selectedCell = null; // { secIdx, avIdx, beatIdx, field, el }
     let savedSwaraSelection = null;
+    const pendingModifiers = new Set();
+    let typingModifierSpan = null;
+    let composingSwara = false;
 
     // ==========================================
     // AUTO-SAVE & UNDO/REDO
@@ -726,6 +746,8 @@
     function confirmNewSheet() {
       state = createBlankState(state.taal || 'teentaal');
       selectedCell = null;
+      pendingModifiers.clear();
+      updatePendingModifiers();
       pushHistory();
       render();
       toggleModal('newConfirmModal', false);
@@ -779,7 +801,7 @@
       const row = document.getElementById('swaraKeysRow');
       const list = state.script === 'deva' ? SWARAS_DEVA : SWARAS_ROMAN;
       row.innerHTML = list.map(sw => `
-        <button onclick="insertText('${sw} ')" class="flex-1 min-w-[52px] h-11 bg-white hover:bg-amber-50 active:scale-95 border border-parchment-300 shadow-sm rounded-xl font-deva font-bold text-lg text-maroon-900 transition">
+        <button onclick="insertSwara('${sw}')" class="flex-1 min-w-[52px] h-11 bg-white hover:bg-amber-50 active:scale-95 border border-parchment-300 shadow-sm rounded-xl font-deva font-bold text-lg text-maroon-900 transition">
           ${sw}
         </button>
       `).join('');
@@ -875,6 +897,153 @@
       syncSelectedCellState();
     }
 
+    function updatePendingModifiers() {
+      document.querySelectorAll('[data-modifier]').forEach(button => {
+        button.setAttribute('aria-pressed', String(pendingModifiers.has(button.dataset.modifier)));
+      });
+    }
+
+    function makeModifiedSwara(text) {
+      let node = document.createTextNode(text);
+      for (const modifier of pendingModifiers) {
+        const span = document.createElement('span');
+        span.className = ({ taar: 'dot-above', mandra: 'dot-below' })[modifier] || modifier;
+        span.appendChild(node);
+        node = span;
+      }
+      return node;
+    }
+
+    function insertSwara(swara) {
+      if (!selectedCell || selectedCell.field !== 'swaras' || !selectedCell.el.isConnected) {
+        showToast('Click a Swara beat cell first');
+        return;
+      }
+      if (!pendingModifiers.size) {
+        insertText(swara + ' ');
+        return;
+      }
+      const el = selectedCell.el;
+      el.focus();
+      const selection = window.getSelection();
+      let range = selection.rangeCount ? selection.getRangeAt(0) : null;
+      if (!range || !el.contains(range.startContainer) || !el.contains(range.endContainer)) {
+        range = document.createRange();
+        range.selectNodeContents(el);
+        range.collapse(false);
+      }
+      range.deleteContents();
+      const note = makeModifiedSwara(swara);
+      const space = document.createTextNode('\u00a0');
+      range.insertNode(space);
+      range.insertNode(note);
+      range.setStart(space, space.length);
+      range.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      pendingModifiers.clear();
+      updatePendingModifiers();
+      savedSwaraSelection = null;
+      typingModifierSpan = null;
+      syncSelectedCellState();
+    }
+
+    function handleSwaraBeforeInput(event) {
+      if (composingSwara || event.isComposing || event.inputType !== 'insertText' || !event.data) return;
+      const selection = window.getSelection();
+      if (!selection || !selection.rangeCount) return;
+      const range = selection.getRangeAt(0);
+      if (typingModifierSpan && range.collapsed && typingModifierSpan.contains(range.startContainer)
+          && /^\s/u.test(event.data)) {
+        event.preventDefault();
+        range.setStartAfter(typingModifierSpan);
+        range.collapse(true);
+        const text = document.createTextNode(event.data.replace(/ /g, '\u00a0'));
+        range.insertNode(text);
+        range.setStart(text, text.length);
+        range.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        typingModifierSpan = null;
+        savedSwaraSelection = null;
+        syncSelectedCellState();
+        return;
+      }
+      if (!pendingModifiers.size || !/[\p{L}\p{M}]/u.test(event.data)) return;
+      if (!event.currentTarget.contains(range.startContainer) || !event.currentTarget.contains(range.endContainer)) return;
+      event.preventDefault();
+      range.deleteContents();
+      const parts = event.data.match(/^(\S+)([\s\S]*)$/u);
+      if (!parts) {
+        document.execCommand('insertText', false, event.data);
+        return;
+      }
+      const note = makeModifiedSwara(parts[1]);
+      range.insertNode(note);
+      if (parts[2]) {
+        const rest = document.createTextNode(parts[2].replace(/ /g, '\u00a0'));
+        range.setStartAfter(note);
+        range.insertNode(rest);
+        range.setStart(rest, rest.length);
+        typingModifierSpan = null;
+      } else {
+        range.selectNodeContents(note);
+        range.collapse(false);
+        typingModifierSpan = note;
+      }
+      range.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      pendingModifiers.clear();
+      updatePendingModifiers();
+      savedSwaraSelection = null;
+      syncSelectedCellState();
+    }
+
+    function finishSwaraComposition(el, text) {
+      composingSwara = false;
+      if (!pendingModifiers.size || !text || !/[\p{L}\p{M}]/u.test(text)) return;
+      const selection = window.getSelection();
+      if (!selection || !selection.rangeCount || !selection.isCollapsed
+          || !selectedCell || selectedCell.el !== el || !el.contains(selection.anchorNode)) {
+        showToast('Select the composed note to apply the pending modifiers.');
+        return;
+      }
+      const range = selection.getRangeAt(0).cloneRange();
+      const preceding = range.cloneRange();
+      preceding.selectNodeContents(el);
+      preceding.setEnd(range.endContainer, range.endOffset);
+      const content = preceding.toString();
+      if (!content.endsWith(text)) {
+        showToast('Select the composed note to apply the pending modifiers.');
+        return;
+      }
+      let offset = content.length - text.length;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node = walker.nextNode();
+      while (node && offset > node.length) {
+        offset -= node.length;
+        node = walker.nextNode();
+      }
+      if (!node) {
+        showToast('Select the composed note to apply the pending modifiers.');
+        return;
+      }
+      range.setStart(node, offset);
+      range.deleteContents();
+      const note = makeModifiedSwara(text);
+      range.insertNode(note);
+      range.selectNodeContents(note);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      typingModifierSpan = note;
+      pendingModifiers.clear();
+      updatePendingModifiers();
+      savedSwaraSelection = null;
+      syncSelectedCellState();
+    }
+
     function rememberSwaraSelection() {
       if (!selectedCell || selectedCell.field !== 'swaras') return;
       const el = selectedCell.el;
@@ -895,26 +1064,19 @@
     });
 
     function applyModifier(className) {
-      if (!selectedCell || selectedCell.field !== 'swaras' || !selectedCell.el.isConnected) {
-        showToast('Click or highlight a Swara note first');
-        return;
-      }
-      const el = selectedCell.el;
+      const el = selectedCell && selectedCell.field === 'swaras' && selectedCell.el.isConnected
+        ? selectedCell.el : null;
       const range = savedSwaraSelection && savedSwaraSelection.el === el
         && el.contains(savedSwaraSelection.range.startContainer)
         && el.contains(savedSwaraSelection.range.endContainer)
         && !savedSwaraSelection.range.collapsed
         ? savedSwaraSelection.range.cloneRange() : null;
-      el.focus();
       const sel = window.getSelection();
       const current = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-      let target = range || (current && !current.collapsed
+      const target = range || (el && current && !current.collapsed
         && el.contains(current.startContainer) && el.contains(current.endContainer) ? current : null);
-      if (!target && className !== 'tivra' && /^\s*\S+\s*$/u.test(el.textContent)) {
-        target = document.createRange();
-        target.selectNodeContents(el);
-      }
       if (target) {
+        el.focus();
         const span = document.createElement('span');
         span.className = ({ taar: 'dot-above', mandra: 'dot-below' })[className] || className;
         span.appendChild(target.extractContents());
@@ -924,15 +1086,13 @@
         sel.removeAllRanges();
         sel.addRange(selection);
         savedSwaraSelection = { el, range: selection.cloneRange() };
-      } else if (className === 'tivra') {
-        const ma = state.script === 'deva' ? 'म' : 'Ma';
-        el.innerHTML += `<span class="tivra">${ma}</span> `;
-        savedSwaraSelection = null;
+        syncSelectedCellState();
       } else {
-        showToast('Highlight a note inside the beat cell to apply this modifier');
-        return;
+        if (pendingModifiers.has(className)) pendingModifiers.delete(className);
+        else pendingModifiers.add(className);
+        updatePendingModifiers();
+        if (el) el.focus({ preventScroll: true });
       }
-      syncSelectedCellState();
     }
 
     function clearSelectedCell() {
@@ -1043,10 +1203,19 @@
             swaraDiv.contentEditable = true;
             swaraDiv.innerHTML = av.swaras[b] || '';
             swaraDiv.addEventListener('focus', () => {
-              if (!selectedCell || selectedCell.el !== swaraDiv) savedSwaraSelection = null;
+              if (!selectedCell || selectedCell.el !== swaraDiv) {
+                savedSwaraSelection = null;
+                typingModifierSpan = null;
+              }
               document.querySelectorAll('.beat-cell.selected').forEach(el => el.classList.remove('selected'));
               cell.classList.add('selected');
               selectedCell = { secIdx, avIdx, beatIdx: b, field: 'swaras', el: swaraDiv };
+            });
+            swaraDiv.addEventListener('beforeinput', handleSwaraBeforeInput);
+            swaraDiv.addEventListener('compositionstart', () => { composingSwara = true; });
+            swaraDiv.addEventListener('compositionend', event => {
+              const text = event.data;
+              setTimeout(() => finishSwaraComposition(swaraDiv, text), 0);
             });
             swaraDiv.addEventListener('input', () => {
               savedSwaraSelection = null;
@@ -1144,6 +1313,8 @@
           const loaded = JSON.parse(reader.result);
           if (loaded && Array.isArray(loaded.sections)) {
             state = loaded;
+            pendingModifiers.clear();
+            updatePendingModifiers();
             pushHistory();
             render();
             showToast('Composition opened!');
