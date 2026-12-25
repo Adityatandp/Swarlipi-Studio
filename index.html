@@ -278,7 +278,6 @@
 
     /* Strict Page-Break Protection for PDF & Print */
     .avartan-wrapper,
-    .section-block,
     .pdf-protect {
       break-inside: avoid !important;
       page-break-inside: avoid !important;
@@ -302,6 +301,20 @@
 
     .pdf-export-mode .no-pdf {
       display: none !important;
+    }
+
+    .pdf-export-mode .pdf-protect {
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+    }
+
+    .pdf-export-mode #metaTitle {
+      margin-bottom: 8px;
+      font-size: 1.35rem;
+    }
+
+    .pdf-export-mode .meta-grid {
+      gap: 6px;
     }
 
     .pdf-export-mode .beat-cell.selected {
@@ -435,7 +448,7 @@
           class="w-full text-center font-deva text-2xl sm:text-3xl font-bold text-maroon-900 placeholder:text-maroon-900/30 bg-transparent focus:outline-none focus:ring-2 focus:ring-saffron-500/30 rounded-xl px-2 py-1.5 mb-4"
         />
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+        <div class="meta-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
           <div class="bg-parchment-100/80 border border-parchment-200 rounded-xl p-2.5">
             <label class="block text-[10px] uppercase tracking-wider font-bold text-maroon-800/70 mb-0.5">Raga (राग)</label>
             <input type="text" id="metaRaga" oninput="updateMeta('raga', this.value)" placeholder="राग का नाम..." class="w-full font-semibold text-maroon-900 placeholder:text-maroon-900/30 bg-transparent focus:outline-none" />
@@ -1123,7 +1136,7 @@
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
         pagebreak: {
           mode: ['css', 'legacy'],
-          avoid: ['.avartan-wrapper', '.section-block', '.pdf-protect']
+          avoid: ['.avartan-wrapper', '.pdf-protect']
         }
       };
 
@@ -1135,14 +1148,14 @@
           .get('pdf')
           .then(pdf => {
             const totalPages = pdf.internal.getNumberOfPages();
+            const pageWidth = pdf.internal.pageSize.getWidth();
+            const pageHeight = pdf.internal.pageSize.getHeight();
             for (let i = 1; i <= totalPages; i++) {
               pdf.setPage(i);
-              pdf.setFontSize(9);
-              pdf.setTextColor(110);
-              const w = pdf.internal.pageSize.getWidth();
-              const h = pdf.internal.pageSize.getHeight();
-              pdf.text(`Swarlipi Studio • ${state.title || 'Untitled'}`, 10, h - 6);
-              pdf.text(`Page ${i} of ${totalPages}`, w - 28, h - 6);
+              pdf.setFontSize(8.5);
+              pdf.setTextColor(120);
+              pdf.text(`Swarlipi Studio • ${state.title || 'Untitled'}`, 12, pageHeight - 6, { align: 'left' });
+              pdf.text(`Page ${i} of ${totalPages}`, pageWidth - 12, pageHeight - 6, { align: 'right' });
             }
           })
           .save()
