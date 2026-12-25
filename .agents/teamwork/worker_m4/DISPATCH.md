@@ -1,0 +1,2 @@
+## 2026-12-25T13:39:58Z
+Worker M4 assignment: Built-in Audio/Tanpura (`src/plugins/builtin-tanpura/index.ts`), File I/O (`src/plugins/builtin-file-io/index.ts`), Dual PDF Export (`src/plugins/builtin-pdf/index.ts`), wiring in `src/main.ts`, docs in `README.md`, unit/DOM tests in `tests/unit/tanpura-file-pdf.test.ts`, and removal of legacy `tests/pdf-pagination.test.js` and `tests/modifiers.test.html`.
