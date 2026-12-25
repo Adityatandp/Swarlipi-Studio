@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Swara modifier tests</title></head>
+<body>
+<pre id="result">RUNNING</pre>
+<iframe id="editor" src="../index.html"></iframe>
+<script>
+  const result = document.getElementById('result');
+  document.getElementById('editor').addEventListener('load', async () => {
+    try {
+      const w = document.getElementById('editor').contentWindow;
+      const d = w.document;
+      const assert = (condition, message) => { if (!condition) throw new Error(message); };
+      w.eval("state = createBlankState(); historyStack = [JSON.stringify(state)]; historyIndex = 0; render()");
+      let cell = d.querySelector('.cell-swara');
+      const button = name => d.querySelector(`button[onclick="applyModifier('${name}')"]`);
+      const press = name => {
+        const el = button(name);
+        el.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));
+        el.focus();
+        el.click();
+      };
+      const select = (start, end) => {
+        cell.focus();
+        const range = d.createRange();
+        range.setStart(cell.firstChild, start);
+        range.setEnd(cell.firstChild, end);
+        w.getSelection().removeAllRanges();
+        w.getSelection().addRange(range);
+      };
+
+      cell.textContent = 'सा रे ग';
+      cell.dispatchEvent(new w.Event('input', { bubbles: true }));
+      select(3, 5);
+      press('komal');
+      assert(cell.querySelector('.komal')?.textContent === 'रे', 'Komal must format only selected text');
+      press('taar');
+      assert(cell.querySelector('.dot-above')?.textContent === 'रे', 'Taar must preserve the previous selection');
+      assert(w.getComputedStyle(cell.querySelector('.dot-above'), '::before').content === '"•"', 'Taar dot must render');
+      press('mandra');
+      assert(cell.querySelector('.dot-below')?.textContent === 'रे', 'Mandra must preserve stacked modifiers');
+      assert(w.getComputedStyle(cell.querySelector('.dot-below'), '::after').content === '"•"', 'Mandra dot must render');
+      assert(w.eval('state.sections[0].avartans[0].swaras[0]').includes('dot-below'), 'Modifier must be saved');
+      w.undo();
+      cell = d.querySelector('.cell-swara');
+      assert(!cell.querySelector('.dot-below') && cell.querySelector('.dot-above'), 'Undo must remove the last modifier');
+      w.redo();
+      cell = d.querySelector('.cell-swara');
+      assert(cell.querySelector('.dot-below'), 'Redo must restore the modifier');
+
+      cell.textContent = 'Sa Re Ga';
+      cell.dispatchEvent(new w.Event('input', { bubbles: true }));
+      select(3, 5);
+      await new Promise(resolve => setTimeout(resolve, 50));
+      button('komal').focus();
+      button('komal').click();
+      assert(cell.querySelector('.komal')?.textContent === 'Re', 'Keyboard activation must preserve the selection');
+
+      cell.textContent = 'सा रे';
+      cell.dispatchEvent(new w.Event('input', { bubbles: true }));
+      cell.focus();
+      w.getSelection().collapse(cell.firstChild, 0);
+      press('komal');
+      assert(!cell.querySelector('.komal'), 'Multiple notes must not be modified without a selection');
+
+      cell.textContent = 'नि';
+      cell.dispatchEvent(new w.Event('input', { bubbles: true }));
+      cell.focus();
+      w.getSelection().collapse(cell.firstChild, 0);
+      press('mandra');
+      assert(cell.querySelector('.dot-below')?.textContent === 'नि', 'A single note should work without a selection');
+
+      const lyric = d.querySelector('.cell-lyric');
+      lyric.textContent = 'शब्द';
+      lyric.focus();
+      press('komal');
+      assert(!lyric.querySelector('.komal'), 'Modifiers must not alter lyrics');
+
+      cell.innerHTML = '<span class="taar">रे</span> <span class="mandra">ग</span>';
+      assert(w.getComputedStyle(cell.querySelector('.taar'), '::before').content === '"•"', 'Previously saved Taar must render');
+      assert(w.getComputedStyle(cell.querySelector('.mandra'), '::after').content === '"•"', 'Previously saved Mandra must render');
+
+      result.textContent = 'PASS';
+    } catch (error) {
+      result.textContent = 'FAIL: ' + (error.stack || error);
+    }
+  });
+</script>
+</body>
+</html>

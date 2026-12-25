@@ -24,6 +24,8 @@ Designed to work cleanly across **Windows, macOS, and mobile browsers** with zer
 
 ## Getting Started
 
+To apply Komal, Taar, or Mandra, select a note in a Swara cell and choose the modifier. If the cell contains a single note, simply click the cell and choose the modifier. Multiple modifiers can be applied to the same selection.
+
 ### Run Locally
 1. Place the editor file in a folder and name it `index.html` (for example, rename `swarlipi_editor.html`).
 2. Double-click `index.html` to open it in any modern browser (Chrome, Edge, Safari, Firefox).
