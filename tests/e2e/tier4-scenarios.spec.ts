@@ -149,10 +149,13 @@ test.describe('Tier 4 — Real-World Musician Acceptance Scenarios', () => {
       expect(dims.scrollH).toBeLessThanOrEqual(dims.clientH + 4);
     }
 
-    // Export PDF trigger produces non-empty valid PDF bytes
+    // Export PDF opens Page Setup modal (default Portrait A4) and Download PDF produces valid PDF bytes
+    await app.exportPdfButton.click();
+    const pdfModal = page.locator('#pdfPageSetupModal');
+    await expect(pdfModal).toBeVisible();
     const [pdfDownload] = await Promise.all([
       page.waitForEvent('download', { timeout: 20_000 }),
-      app.exportPdfButton.click(),
+      pdfModal.getByRole('button', { name: 'Download PDF' }).click(),
     ]);
     expectFilenameSafe(pdfDownload.suggestedFilename(), '.pdf');
     const pdfBuf = await readDownloadBuffer(pdfDownload);

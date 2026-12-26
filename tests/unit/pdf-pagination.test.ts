@@ -72,4 +72,58 @@ describe('pdfPagination (direct TS import, Bug #9 fixed)', () => {
       { top: 110, bottom: 160 },
     ]);
   });
+
+  it('defaults to Portrait A4 with standard 12mm margins and auto Split 8+8 for 12+ beat taals', async () => {
+    const {
+      DEFAULT_PDF_SETTINGS,
+      formatPdfMetaLabel,
+      resolvePdfPageGeometry,
+      shouldSplitBeatsForPdf,
+    } = await import('../../src/core');
+    expect(DEFAULT_PDF_SETTINGS.paperSize).toBe('a4');
+    expect(DEFAULT_PDF_SETTINGS.orientation).toBe('portrait');
+    expect(DEFAULT_PDF_SETTINGS.beatsLayout).toBe('auto');
+    expect(DEFAULT_PDF_SETTINGS.footerText).toBe('Swarlipi Studio');
+    expect(DEFAULT_PDF_SETTINGS.imageFormat).toBe('png');
+    expect(DEFAULT_PDF_SETTINGS.language).toBe('en');
+
+    expect(formatPdfMetaLabel('metaRaga', 'en')).toBe('Raga');
+    expect(formatPdfMetaLabel('metaRaga', 'hi')).toBe('राग');
+    expect(formatPdfMetaLabel('metaRaga', 'bilingual')).toBe('राग (Raga)');
+    expect(formatPdfMetaLabel('metaUnknown', 'hi')).toBeNull();
+
+    const portrait = resolvePdfPageGeometry(DEFAULT_PDF_SETTINGS);
+    expect(portrait.widthMm).toBe(210);
+    expect(portrait.heightMm).toBe(297);
+    expect(portrait.stageWidthPx).toBe(794);
+    expect(portrait.contentWidthMm).toBe(186);
+
+    const landscape = resolvePdfPageGeometry({ orientation: 'landscape', margins: 'compact' });
+    expect(landscape.widthMm).toBe(297);
+    expect(landscape.heightMm).toBe(210);
+    expect(landscape.stageWidthPx).toBe(1050);
+
+    const letter = resolvePdfPageGeometry({
+      paperSize: 'letter',
+      showFooter: false,
+      showPageNumbers: false,
+      showRunningHeader: false,
+    });
+    expect(letter.widthMm).toBe(215.9);
+    expect(letter.heightMm).toBe(279.4);
+    expect(letter.headerReserveMm).toBe(0);
+    expect(letter.footerReserveMm).toBe(0);
+
+    expect(shouldSplitBeatsForPdf({ beatsLayout: 'auto', orientation: 'portrait' }, 16)).toBe(true);
+    expect(shouldSplitBeatsForPdf({ beatsLayout: 'auto', orientation: 'portrait' }, 7)).toBe(false);
+    expect(shouldSplitBeatsForPdf({ beatsLayout: 'auto', orientation: 'landscape' }, 16)).toBe(
+      false,
+    );
+    expect(shouldSplitBeatsForPdf({ beatsLayout: 'full', orientation: 'portrait' }, 16)).toBe(
+      false,
+    );
+    expect(shouldSplitBeatsForPdf({ beatsLayout: 'editor', orientation: 'portrait' }, 16)).toBe(
+      null,
+    );
+  });
 });

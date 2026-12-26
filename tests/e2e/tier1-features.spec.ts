@@ -566,7 +566,9 @@ test.describe('Tier 1 — Core Feature Coverage', () => {
     monitor.assertClean();
   });
 
-  test('exposes accessible Print and Export PDF controls', async ({ page }) => {
+  test('exposes accessible Print and Export PDF Page Setup modal defaulting to Portrait A4', async ({
+    page,
+  }) => {
     const monitor = attachErrorMonitor(page);
     const app = await openApp(page);
 
@@ -574,6 +576,17 @@ test.describe('Tier 1 — Core Feature Coverage', () => {
     await expect(app.exportPdfButton).toBeEnabled();
     await expect(app.printButton).toBeVisible();
     await expect(app.printButton).toBeEnabled();
+
+    await app.exportPdfButton.click();
+    const modal = page.locator('#pdfPageSetupModal');
+    await expect(modal).toBeVisible();
+    await expect(page.locator('#pdfPaperSize')).toHaveValue('a4');
+    await expect(page.locator('#pdfOrientation')).toHaveValue('portrait');
+    await expect(page.locator('#pdfBeatsLayout')).toHaveValue('auto');
+    await expect(page.locator('#pdfImageFormat')).toHaveValue('png');
+    await expect(page.locator('#pdfFooterText')).toHaveValue('Swarlipi Studio');
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
 
     monitor.assertClean();
   });

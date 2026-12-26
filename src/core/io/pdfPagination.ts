@@ -207,3 +207,150 @@ export function getPdfPageRanges(
 
   return ranges;
 }
+
+export type PdfPaperSize = 'a4' | 'letter' | 'legal';
+export type PdfOrientation = 'portrait' | 'landscape';
+export type PdfMarginPreset = 'compact' | 'standard' | 'wide';
+export type PdfBeatsLayout = 'auto' | 'editor' | 'full';
+export type PdfFontScale = 90 | 100 | 110;
+export type PdfImageFormat = 'png' | 'jpeg';
+export type PdfLanguage = 'en' | 'hi' | 'bilingual';
+
+export interface PdfExportSettings {
+  paperSize: PdfPaperSize;
+  orientation: PdfOrientation;
+  margins: PdfMarginPreset;
+  beatsLayout: PdfBeatsLayout;
+  fontScale: PdfFontScale;
+  showDetails: boolean;
+  showLegend: boolean;
+  showTheka: boolean;
+  showPageNumbers: boolean;
+  showRunningHeader: boolean;
+  showFooter: boolean;
+  footerText: string;
+  imageFormat: PdfImageFormat;
+  language: PdfLanguage;
+}
+
+export const DEFAULT_PDF_SETTINGS: PdfExportSettings = {
+  paperSize: 'a4',
+  orientation: 'portrait',
+  margins: 'standard',
+  beatsLayout: 'auto',
+  fontScale: 100,
+  showDetails: true,
+  showLegend: true,
+  showTheka: true,
+  showPageNumbers: true,
+  showRunningHeader: true,
+  showFooter: true,
+  footerText: 'Swarlipi Studio',
+  imageFormat: 'png',
+  language: 'en',
+};
+
+const PDF_META_LABELS: Record<string, { en: string; hi: string }> = {
+  metaRaga: { en: 'Raga', hi: 'राग' },
+  metaTaal: { en: 'Taal', hi: 'ताल' },
+  metaLaya: { en: 'Laya / Tempo', hi: 'लय' },
+  metaComposer: { en: 'Composer / Artist', hi: 'रचयिता / कलाकार' },
+  metaThaat: { en: 'Thaat', hi: 'थाट' },
+  metaVadi: { en: 'Vadi', hi: 'वादी' },
+  metaSamvadi: { en: 'Samvadi', hi: 'संवादी' },
+  metaSamay: { en: 'Samay (Time)', hi: 'समय' },
+  metaForm: { en: 'Form / Genre', hi: 'प्रकार' },
+  metaKeySa: { en: 'Scale / Sa', hi: 'सप्तक / सा' },
+  metaBpm: { en: 'BPM', hi: 'गति (BPM)' },
+  metaAaroh: { en: 'Aaroh', hi: 'आरोह' },
+  metaAvaroh: { en: 'Avaroh', hi: 'अवरोह' },
+  metaPakad: { en: 'Pakad', hi: 'पकड़' },
+};
+
+/** Return consistent localized metadata label for PDF export (`en` | `hi` | `bilingual`). */
+export function formatPdfMetaLabel(forId: string, lang: PdfLanguage): string | null {
+  const entry = PDF_META_LABELS[forId];
+  if (!entry) return null;
+  if (lang === 'hi') return entry.hi;
+  if (lang === 'bilingual') return `${entry.hi} (${entry.en})`;
+  return entry.en;
+}
+
+const PAPER_SIZES_MM: Record<PdfPaperSize, { width: number; height: number }> = {
+  a4: { width: 210, height: 297 },
+  letter: { width: 215.9, height: 279.4 },
+  legal: { width: 215.9, height: 355.6 },
+};
+
+const MARGIN_PRESETS_MM: Record<PdfMarginPreset, number> = {
+  compact: 8,
+  standard: 12,
+  wide: 18,
+};
+
+export interface PdfPageGeometry {
+  paperSize: PdfPaperSize;
+  orientation: PdfOrientation;
+  widthMm: number;
+  heightMm: number;
+  marginLeftMm: number;
+  marginRightMm: number;
+  marginTopMm: number;
+  marginBottomMm: number;
+  headerReserveMm: number;
+  footerReserveMm: number;
+  contentWidthMm: number;
+  contentHeightMm: number;
+  stageWidthPx: number;
+}
+
+/** Resolve physical page dimensions (mm) and capture stage width (px) for PDF/print export. */
+export function resolvePdfPageGeometry(input: Partial<PdfExportSettings> = {}): PdfPageGeometry {
+  const s: PdfExportSettings = { ...DEFAULT_PDF_SETTINGS, ...input };
+  const base = PAPER_SIZES_MM[s.paperSize] ?? PAPER_SIZES_MM.a4;
+  const widthMm = s.orientation === 'landscape' ? base.height : base.width;
+  const heightMm = s.orientation === 'landscape' ? base.width : base.height;
+  const margin = MARGIN_PRESETS_MM[s.margins] ?? MARGIN_PRESETS_MM.standard;
+  const headerReserveMm = s.showRunningHeader ? 7 : 0;
+  const footerReserveMm = s.showFooter || s.showPageNumbers ? 6 : 0;
+  const marginTopMm = margin;
+  const marginBottomMm = margin + footerReserveMm;
+  const contentWidthMm = Math.max(40, widthMm - margin * 2);
+  const contentHeightMm = Math.max(40, heightMm - marginTopMm - marginBottomMm - headerReserveMm);
+  const stageWidthPx = s.orientation === 'landscape' ? 1050 : 794;
+
+  return {
+    paperSize: s.paperSize,
+    orientation: s.orientation,
+    widthMm,
+    heightMm,
+    marginLeftMm: margin,
+    marginRightMm: margin,
+    marginTopMm,
+    marginBottomMm,
+    headerReserveMm,
+    footerReserveMm,
+    contentWidthMm,
+    contentHeightMm,
+    stageWidthPx,
+  };
+}
+
+/**
+ * Determine whether a metered avartan should be split into two halves during PDF export:
+ * - `true`: force split (for 12+ beat taals)
+ * - `false`: force full single row
+ * - `null`: preserve the live editor's layout as-is
+ */
+export function shouldSplitBeatsForPdf(
+  settings: Pick<PdfExportSettings, 'beatsLayout' | 'orientation'>,
+  beatCount: number,
+): boolean | null {
+  if (settings.beatsLayout === 'full') {
+    return false;
+  }
+  if (settings.beatsLayout === 'editor') {
+    return null;
+  }
+  return settings.orientation === 'portrait' && beatCount >= 12;
+}

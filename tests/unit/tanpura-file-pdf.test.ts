@@ -513,10 +513,13 @@ describe('builtin-pdf plugin', () => {
     const source = { width: 800, height: 600 } as HTMLCanvasElement;
     const url = renderPdfSliceToDataUrl(source, { start: 0, end: 300 });
     expect(url).toBe('data:image/jpeg;base64,fake');
+    expect(ops).toEqual(['fillStyle:#ffffff', 'fillRect', 'drawImage', 'toDataURL:image/png']);
+    ops.length = 0;
+    renderPdfSliceToDataUrl(source, { start: 0, end: 300 }, 'jpeg', 0.92);
     expect(ops).toEqual(['fillStyle:#ffffff', 'fillRect', 'drawImage', 'toDataURL:image/jpeg']);
   });
 
-  it('builds a clean 1050px off-screen stage without innerHTML and avoids duplicating section titles', () => {
+  it('builds a clean Portrait A4 (794px) off-screen stage by default and supports Landscape (1050px)', () => {
     const sheet = document.createElement('article');
     sheet.className = 'sheet-paper';
 
@@ -546,7 +549,24 @@ describe('builtin-pdf plugin', () => {
 
     const stage = buildPdfExportStage(sheet);
     expect(stage.className).toBe('pdf-export-stage');
-    expect(stage.style.width).toBe('1050px');
+    expect(stage.style.width).toBe('794px');
+    const landscapeStage = buildPdfExportStage(sheet, {
+      paperSize: 'a4',
+      orientation: 'landscape',
+      margins: 'standard',
+      beatsLayout: 'auto',
+      fontScale: 100,
+      showDetails: true,
+      showLegend: true,
+      showTheka: true,
+      showPageNumbers: true,
+      showRunningHeader: true,
+      showFooter: true,
+      footerText: 'Swarlipi Studio',
+      imageFormat: 'png',
+      language: 'en',
+    });
+    expect(landscapeStage.style.width).toBe('1050px');
     expect(stage.querySelector('.meta-title-print')?.textContent).toBe('Raga Yaman Bandish');
     expect(stage.querySelectorAll('.section-title-print')).toHaveLength(1);
     expect(stage.querySelector('.section-title-print')?.textContent).toBe('स्थायी');
