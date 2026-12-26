@@ -363,6 +363,31 @@ describe('Swarlipi Studio M3 — AST-Backed Editor, Modifiers, Accessibility & S
     clickButton('#btnGroup');
     clickButton('button[data-swara="ग"]');
     expect(beat7.textContent).toBe('सारेग');
+
+    // (Sa Re(Ma Pa)) via selecting inner notes inside an already-grouped cell
+    const beat6 = getBeatSwara(6);
+    beat6.focus();
+    beat6.textContent = 'सारेमप';
+    collapseAtEnd(beat6);
+    clickButton('#btnGroup');
+    expect(beat6.querySelectorAll('.swara-group')).toHaveLength(1);
+    // Clicking Group again with no selection must NOT create a duplicate full-width arc
+    clickButton('#btnGroup');
+    expect(beat6.querySelectorAll('.swara-group')).toHaveLength(1);
+    // Selecting मप inside .swara-group nests an inner group on मप only
+    const outerText = beat6.querySelector('.swara-group')!.firstChild as Text;
+    const innerRange = document.createRange();
+    innerRange.setStart(outerText, 4);
+    innerRange.setEnd(outerText, 6);
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(innerRange);
+    clickButton('#btnGroup');
+    const outerGroup = beat6.querySelector(':scope > .swara-group');
+    const innerGroup = outerGroup?.querySelector(':scope > .swara-group');
+    expect(outerGroup?.textContent).toBe('सारेमप');
+    expect(innerGroup?.textContent).toBe('मप');
+    expect(beat6.querySelectorAll('.swara-group')).toHaveLength(2);
   });
 
   it('blocks modifiers, Kan, Group, and Meend inside lyric cells with zero state leak onto next swara', () => {
