@@ -560,8 +560,8 @@ export async function exportSheetToPdf(
 
     reflowStageMeendOverlays(stage);
 
-    const containerWidth = stage.getBoundingClientRect().width || geo.stageWidthPx;
-    const protectedAreas = getPdfProtectedAreas(stage);
+    let containerWidth = stage.getBoundingClientRect().width || geo.stageWidthPx;
+    let protectedAreas = getPdfProtectedAreas(stage);
 
     const canvas = await html2canvas(stage, {
       scale: 2,
@@ -569,6 +569,19 @@ export async function exportSheetToPdf(
       useCORS: true,
       logging: false,
       windowWidth: geo.stageWidthPx,
+      onclone: (clonedDoc: Document) => {
+        const clonedStage = clonedDoc.querySelector<HTMLElement>('.pdf-export-stage');
+        if (!clonedStage) return;
+        reflowStageMeendOverlays(clonedStage);
+        const clonedWidth = clonedStage.getBoundingClientRect().width;
+        if (clonedWidth > 0) {
+          containerWidth = clonedWidth;
+        }
+        const clonedAreas = getPdfProtectedAreas(clonedStage);
+        if (clonedAreas.length > 0) {
+          protectedAreas = clonedAreas;
+        }
+      },
     });
 
     const pageHeightPx = (geo.contentHeightMm / geo.contentWidthMm) * containerWidth;
