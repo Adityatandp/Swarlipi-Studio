@@ -404,6 +404,8 @@ export function buildPdfExportStage(
   // Apply visibility options
   if (!settings.showDetails) {
     clone.querySelectorAll('.meta-details').forEach((n) => n.remove());
+  } else {
+    clone.querySelectorAll('.meta-details[hidden]').forEach((n) => n.removeAttribute('hidden'));
   }
   if (!settings.showLegend) {
     clone.querySelectorAll('.notation-legend').forEach((n) => n.remove());
@@ -846,7 +848,11 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
           };
         };
 
-        const chkDetails = makeCheck('pdfShowDetails', 'Raga & Taal Details', current.showDetails);
+        const chkDetails = makeCheck(
+          'pdfShowDetails',
+          'Raga & Performance Details',
+          current.showDetails,
+        );
         const chkTheka = makeCheck('pdfShowTheka', 'Theka Row', current.showTheka);
         const chkLegend = makeCheck('pdfShowLegend', 'Notation Legend', current.showLegend);
         const chkHeader = makeCheck(
