@@ -194,6 +194,73 @@ export class MetadataBar {
       },
     });
 
+    const rowSizePresets = [
+      { label: 'Compact', beatWidth: '48px', swaraHeight: '4.0rem', lyricHeight: '2.1rem' },
+      { label: 'Normal', beatWidth: '58px', swaraHeight: '4.6rem', lyricHeight: '2.4rem' },
+      { label: 'Tall', beatWidth: '76px', swaraHeight: '6.0rem', lyricHeight: '3.0rem' },
+      { label: 'XL', beatWidth: '96px', swaraHeight: '7.6rem', lyricHeight: '3.6rem' },
+    ] as const;
+
+    const ROW_SIZE_KEY = 'swarlipi_row_size';
+    let rowSizeIdx = 1;
+    try {
+      const raw = localStorage.getItem(ROW_SIZE_KEY);
+      const saved = raw !== null ? Number(raw) : NaN;
+      if (Number.isInteger(saved) && saved >= 0 && saved < rowSizePresets.length) {
+        rowSizeIdx = saved;
+      }
+    } catch {
+      // Ignore storage errors cleanly.
+    }
+
+    const rowSizeLabel = el('span', { className: 'row-size-label' });
+    const rowSizeDecBtn = el('button', {
+      id: 'btnRowSizeDec',
+      type: 'button',
+      className: 'row-size-btn',
+      text: '−',
+      attrs: { 'aria-label': 'Decrease row size', title: 'Decrease row height and beat width' },
+    });
+    const rowSizeIncBtn = el('button', {
+      id: 'btnRowSizeInc',
+      type: 'button',
+      className: 'row-size-btn',
+      text: '+',
+      attrs: { 'aria-label': 'Increase row size', title: 'Increase row height and beat width' },
+    });
+
+    const applyRowSize = (idx: number) => {
+      rowSizeIdx = Math.max(0, Math.min(rowSizePresets.length - 1, idx));
+      const preset = rowSizePresets[rowSizeIdx]!;
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty('--beat-min-width', preset.beatWidth);
+      rootStyle.setProperty('--swara-min-height', preset.swaraHeight);
+      rootStyle.setProperty('--lyric-min-height', preset.lyricHeight);
+      rowSizeLabel.textContent = preset.label;
+      rowSizeDecBtn.disabled = rowSizeIdx === 0;
+      rowSizeIncBtn.disabled = rowSizeIdx === rowSizePresets.length - 1;
+      try {
+        localStorage.setItem(ROW_SIZE_KEY, String(rowSizeIdx));
+      } catch {
+        // Ignore storage errors cleanly.
+      }
+    };
+
+    rowSizeDecBtn.addEventListener('click', () => applyRowSize(rowSizeIdx - 1));
+    rowSizeIncBtn.addEventListener('click', () => applyRowSize(rowSizeIdx + 1));
+    applyRowSize(rowSizeIdx);
+
+    const rowSizeControl = el('div', {
+      className: 'row-size-control',
+      attrs: { role: 'group', 'aria-label': 'Row size' },
+      children: [
+        el('span', { className: 'row-size-prefix', text: 'Row:' }),
+        rowSizeDecBtn,
+        rowSizeLabel,
+        rowSizeIncBtn,
+      ],
+    });
+
     const prefsBar = el('div', {
       className: 'meta-prefs-bar no-print',
       attrs: { role: 'group', 'aria-label': 'Display options' },
@@ -213,6 +280,7 @@ export class MetadataBar {
           className: 'meta-toggle-label',
           children: [this.legendToggle, ' Notation legend'],
         }),
+        rowSizeControl,
       ],
     });
 

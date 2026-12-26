@@ -46,14 +46,20 @@
 }
 
 /* Wide taals (e.g. 16-beat Teentaal) scroll gently on narrow screens unless split */
-.avartan-grid[data-beats='16'],
-.avartan-grid[data-beats='14'],
+.avartan-grid[data-beats='16'] {
+  min-width: calc(var(--beat-min-width, 58px) * 16);
+}
+
+.avartan-grid[data-beats='14'] {
+  min-width: calc(var(--beat-min-width, 58px) * 14);
+}
+
 .avartan-grid[data-beats='12'] {
-  min-width: 680px;
+  min-width: calc(var(--beat-min-width, 58px) * 12);
 }
 
 .avartan-grid[data-beats='10'] {
-  min-width: 520px;
+  min-width: calc(var(--beat-min-width, 58px) * 10);
 }
 
 /* Optional compact 8+8 split layout for narrow viewports or dense taans */
@@ -64,7 +70,7 @@
 }
 
 .avartan-split .avartan-grid {
-  min-width: 0;
+  min-width: calc(var(--beat-min-width, 58px) * 8);
 }
 
 /* SVG overlay layer for cross-beat Meend glide arcs */
@@ -98,9 +104,11 @@
 
 .beat-cell {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: subgrid;
   grid-row: 1 / -1;
   min-width: 0;
+  overflow: hidden;
   border-right: 1px solid var(--border-hairline);
   background-color: var(--bg-elevated);
   transition: background-color var(--duration-fast) var(--ease-standard);
@@ -141,12 +149,13 @@
 /* Row 2: Swara (BLOCK flow preserves spaces; min-height prevents clipping) */
 .cell-swara {
   display: block;
-  min-height: 4.35rem;
-  padding: 1.35em 4px 1.05em;
+  min-width: 0;
+  min-height: var(--swara-min-height, 4.6rem);
+  padding: 1.15em 4px 0.9em;
   font-family: var(--font-deva);
   font-size: 1.125rem;
   font-weight: 600;
-  line-height: 2;
+  line-height: 1.85;
   color: var(--ink-primary);
   text-align: center;
   white-space: pre-wrap;
@@ -165,13 +174,14 @@
   margin-left: 0.16em;
 }
 
-/* Row 3: Lyric / शब्द (plain text, NO top border, grows cleanly with wrapping) */
+/* Row 3: Lyric / शब्द (plain text with optional group/meend arcs) */
 .cell-lyric {
   display: block;
-  min-height: 2.3rem;
-  padding: 0.18rem 4px 0.42rem;
+  min-width: 0;
+  min-height: var(--lyric-min-height, 2.4rem);
+  padding: 0.28rem 4px 0.5rem;
   font-family: var(--font-deva);
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: 500;
   line-height: 1.45;
   color: var(--ink-secondary);
@@ -475,33 +485,45 @@
 
 /* Matra Group / Ardhachandra (curved crescent below clearing Komal & Mandra!) */
 .swara-group {
-  display: inline-flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.14em;
-  padding: 0 0.34em 0.64em;
-  margin: 0 0.12em;
+  display: inline-block;
+  padding: 0 0.22em 0.32em;
+  margin: 0 0.06em;
   border-bottom: 1.8px solid var(--ink-primary);
-  border-bottom-left-radius: 50% 0.52em;
-  border-bottom-right-radius: 50% 0.52em;
-  line-height: 1.15;
+  border-bottom-left-radius: 50% 0.38em;
+  border-bottom-right-radius: 50% 0.38em;
+  line-height: 1.25;
   vertical-align: baseline;
+  max-width: 100%;
 }
 
 /* Meend / Glissando (smooth curved arc above clearing Tivra & Taar!) */
 .swara-meend {
-  display: inline-flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.14em;
+  display: inline-block;
   position: relative;
-  padding: 0.96em 0.34em 0;
-  margin: 0 0.12em;
+  padding: 0.52em 0.22em 0;
+  margin: 0 0.06em;
   border-top: 1.8px solid var(--accent-maroon);
-  border-top-left-radius: 50% 0.58em;
-  border-top-right-radius: 50% 0.58em;
-  line-height: 1.15;
+  border-top-left-radius: 50% 0.42em;
+  border-top-right-radius: 50% 0.42em;
+  line-height: 1.25;
   vertical-align: baseline;
+  max-width: 100%;
+}
+
+/* When both Meend and Group are applied together, keep balanced spacing */
+.swara-meend > .swara-group,
+.swara-group > .swara-meend {
+  margin: 0;
+  padding-left: 0.08em;
+  padding-right: 0.08em;
+}
+
+.cell-lyric .swara-group {
+  padding: 0 0.18em 0.24em;
+}
+
+.cell-lyric .swara-meend {
+  padding: 0.38em 0.18em 0;
 }
 
 /* Inline Ornaments */
