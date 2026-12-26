@@ -847,11 +847,11 @@ export class CellController {
   }
 
   /**
-   * Standard toggle formatting for `group` / `meend` (like Bold/Italic/Underline):
-   * - If the selection (or cell) is already wrapped in the same class, unwrap (toggle OFF).
-   * - Otherwise wrap cleanly in ONE span, stripping redundant nested same-kind spans.
-   * - `group` and `meend` work on BOTH swara and lyric cells.
-   * - Never inserts pre-filled placeholder swaras (`ग म` / `ग रे`) into empty cells.
+   * Direct wrapping process matching the initial commit:
+   * - If text/notes are selected: wrap the selected range in `group` or `meend`.
+   * - If nothing is selected and the cell has content: wrap the entire cell content.
+   * - If the cell is empty: do NOT pre-fill `ग म` / `ग रे`; show a short toast.
+   * - Works on BOTH swara and lyric cells (supports nested & multiple wraps).
    * - Ornaments (`khatka`, `murki`, `andolan`, `gamak`) remain swara-only.
    */
   applyWrap(kind: 'group' | 'meend' | OrnamentId, script: ScriptMode): boolean {
@@ -875,78 +875,27 @@ export class CellController {
         ? this.selection.restoreSwaraSelection()
         : this.selection.getContainedRange(desc.el);
 
-    if (isGroupOrMeend) {
-      const targetClass = kind === 'group' ? 'swara-group' : 'swara-meend';
-      const unwrapElement = (el: Element) => {
-        const parent = el.parentNode;
-        if (!parent) return;
-        while (el.firstChild) {
-          parent.insertBefore(el.firstChild, el);
-        }
-        parent.removeChild(el);
-      };
-
-      const commitUpdatedCell = () => {
-        this.selection.clearSavedRange();
-        if (desc!.field === 'lyric') {
-          const parsed = parseLyricDom(desc!.el);
-          const sanitized = sanitizeLyricText(parsed.lyric);
-          if (desc!.mode === 'metered') {
-            renderLyricToContainer(desc!.el, sanitized, parsed.lyricSpans);
-          }
-          this.store.dispatch(
-            (doc) =>
-              this.updateCellInDoc(doc, desc!, (cell) => ({
-                ...cell,
-                lyric: sanitized,
-                lyricSpans: parsed.lyricSpans,
-              })),
-            { history: 'push', reason: 'cell:modify' },
-          );
-          return true;
-        }
-        this.normalizeAndCommitCell(desc!);
-        return true;
-      };
-
-      // Case 1: User has a non-collapsed selection
-      if (range && !range.collapsed) {
-        const startEl =
-          range.startContainer.nodeType === Node.ELEMENT_NODE
-            ? (range.startContainer as Element)
-            : range.startContainer.parentElement;
-        const endEl =
-          range.endContainer.nodeType === Node.ELEMENT_NODE
-            ? (range.endContainer as Element)
-            : range.endContainer.parentElement;
-        const enclosingStart = startEl?.closest(`.${targetClass}`);
-        const enclosingEnd = endEl?.closest(`.${targetClass}`);
-
-        // Toggle OFF if the selection is already inside the same wrapper in this cell
-        if (enclosingStart && enclosingStart === enclosingEnd && desc.el.contains(enclosingStart)) {
-          unwrapElement(enclosingStart);
-          return commitUpdatedCell();
-        }
-
-        // Toggle OFF if the selection wraps a single matching child element
-        const content = range.extractContents();
-        const directMatches = Array.from(content.querySelectorAll(`.${targetClass}`));
-        const wrapper = document.createElement('span');
-        wrapper.className = targetClass;
-        if (desc.field === 'lyric') {
-          wrapper.dataset['lyricSpan'] = kind;
-        }
-        // Strip any redundant nested same-kind spans so we never stack double bottom/top arcs
-        for (const inner of directMatches) {
-          unwrapElement(inner);
-        }
-        wrapper.appendChild(content);
-        range.insertNode(wrapper);
-        this.selection.placeCaretAfter(wrapper);
-        return commitUpdatedCell();
+    const wrapper = document.createElement('span');
+    if (kind === 'group') {
+      wrapper.className = 'swara-group';
+      if (desc.field === 'lyric') {
+        wrapper.dataset['lyricSpan'] = 'group';
       }
+    } else if (kind === 'meend') {
+      wrapper.className = 'swara-meend';
+      if (desc.field === 'lyric') {
+        wrapper.dataset['lyricSpan'] = 'meend';
+      }
+    } else {
+      wrapper.className = 'swara-ornament';
+      wrapper.dataset['ornament'] = kind;
+    }
 
-      // Case 2: Collapsed caret or no selection
+    if (range && !range.collapsed) {
+      wrapper.appendChild(range.extractContents());
+      range.insertNode(wrapper);
+      this.selection.placeCaretAfter(wrapper);
+    } else if (isGroupOrMeend) {
       const hasContent = (desc.el.textContent ?? '').trim().length > 0;
       if (!hasContent) {
         const label = kind === 'group' ? 'Group' : 'Meend';
@@ -954,57 +903,10 @@ export class CellController {
         this.toast(`Type or select ${target} first, then apply ${label}.`, 'info');
         return false;
       }
-
-      // If caret is inside an existing wrapper of the same kind, toggle it OFF
-      if (range && range.collapsed) {
-        const caretEl =
-          range.startContainer.nodeType === Node.ELEMENT_NODE
-            ? (range.startContainer as Element)
-            : range.startContainer.parentElement;
-        const enclosing = caretEl?.closest(`.${targetClass}`);
-        if (enclosing && desc.el.contains(enclosing)) {
-          unwrapElement(enclosing);
-          return commitUpdatedCell();
-        }
-      }
-
-      // If the whole cell is already wrapped in this exact kind, toggle it OFF
-      const topMatches = Array.from(desc.el.querySelectorAll(`.${targetClass}`));
-      if (
-        desc.el.children.length === 1 &&
-        desc.el.firstElementChild?.classList.contains(targetClass) &&
-        desc.el.textContent === desc.el.firstElementChild.textContent
-      ) {
-        unwrapElement(desc.el.firstElementChild);
-        return commitUpdatedCell();
-      }
-
-      // Otherwise unwrap any redundant nested same-kind spans and wrap cleanly once
-      for (const inner of topMatches) {
-        unwrapElement(inner);
-      }
-      const wrapper = document.createElement('span');
-      wrapper.className = targetClass;
-      if (desc.field === 'lyric') {
-        wrapper.dataset['lyricSpan'] = kind;
-      }
       while (desc.el.firstChild) {
         wrapper.appendChild(desc.el.firstChild);
       }
       desc.el.appendChild(wrapper);
-      this.selection.placeCaretAfter(wrapper);
-      return commitUpdatedCell();
-    }
-
-    // Ornaments (khatka, murki, andolan, gamak) — swara only
-    const wrapper = document.createElement('span');
-    wrapper.className = 'swara-ornament';
-    wrapper.dataset['ornament'] = kind;
-
-    if (range && !range.collapsed) {
-      const content = range.extractContents();
-      wrapper.appendChild(content);
-      range.insertNode(wrapper);
       this.selection.placeCaretAfter(wrapper);
     } else {
       const placeholder = this.getOrnamentPlaceholder(kind, script);
@@ -1018,6 +920,24 @@ export class CellController {
     }
 
     this.selection.clearSavedRange();
+    if (desc.field === 'lyric') {
+      const parsed = parseLyricDom(desc.el);
+      const sanitized = sanitizeLyricText(parsed.lyric);
+      if (desc.mode === 'metered') {
+        renderLyricToContainer(desc.el, sanitized, parsed.lyricSpans);
+      }
+      this.store.dispatch(
+        (doc) =>
+          this.updateCellInDoc(doc, desc, (cell) => ({
+            ...cell,
+            lyric: sanitized,
+            lyricSpans: parsed.lyricSpans,
+          })),
+        { history: 'push', reason: 'cell:modify' },
+      );
+      return true;
+    }
+
     this.normalizeAndCommitCell(desc);
     return true;
   }
