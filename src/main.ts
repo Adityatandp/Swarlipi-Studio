@@ -405,6 +405,20 @@ export function createStudioApp(
     onRedo: handleRedo,
   });
 
+  // Keep the keypad/symbols dock floating directly above the mobile soft keyboard.
+  const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+  const syncKeyboardOffset = () => {
+    if (!vv) return;
+    const offset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    document.documentElement.style.setProperty('--keyboard-offset', `${offset}px`);
+    document.documentElement.dataset['keyboardOpen'] = offset > 80 ? 'true' : 'false';
+  };
+  if (vv) {
+    vv.addEventListener('resize', syncKeyboardOffset);
+    vv.addEventListener('scroll', syncKeyboardOffset);
+    syncKeyboardOffset();
+  }
+
   return {
     context: ctx,
     plugins,
@@ -425,6 +439,12 @@ export function createStudioApp(
       metadataBar.populateTaalOptions();
     },
     dispose() {
+      if (vv) {
+        vv.removeEventListener('resize', syncKeyboardOffset);
+        vv.removeEventListener('scroll', syncKeyboardOffset);
+      }
+      document.documentElement.style.removeProperty('--keyboard-offset');
+      delete document.documentElement.dataset['keyboardOpen'];
       detachShortcuts();
       unsubStore();
       unsubStorage();

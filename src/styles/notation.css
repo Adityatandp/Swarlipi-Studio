@@ -34,7 +34,8 @@
 .avartan-grid {
   display: grid;
   grid-template-rows: auto auto auto auto;
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   border: 1.5px solid var(--border-grid);
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -47,19 +48,19 @@
 
 /* Wide taals (e.g. 16-beat Teentaal) scroll gently on narrow screens unless split */
 .avartan-grid[data-beats='16'] {
-  min-width: calc(var(--beat-min-width, 58px) * 16);
+  min-width: max(100%, calc(var(--beat-min-width, 58px) * 16));
 }
 
 .avartan-grid[data-beats='14'] {
-  min-width: calc(var(--beat-min-width, 58px) * 14);
+  min-width: max(100%, calc(var(--beat-min-width, 58px) * 14));
 }
 
 .avartan-grid[data-beats='12'] {
-  min-width: calc(var(--beat-min-width, 58px) * 12);
+  min-width: max(100%, calc(var(--beat-min-width, 58px) * 12));
 }
 
 .avartan-grid[data-beats='10'] {
-  min-width: calc(var(--beat-min-width, 58px) * 10);
+  min-width: max(100%, calc(var(--beat-min-width, 58px) * 10));
 }
 
 /* Optional compact 8+8 split layout for narrow viewports or dense taans */
@@ -70,7 +71,7 @@
 }
 
 .avartan-split .avartan-grid {
-  min-width: calc(var(--beat-min-width, 58px) * 8);
+  min-width: max(100%, calc(var(--beat-min-width, 58px) * 8));
 }
 
 /* SVG overlay layer for cross-beat Meend glide arcs */
@@ -104,11 +105,9 @@
 
 .beat-cell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: auto;
   grid-template-rows: subgrid;
   grid-row: 1 / -1;
-  min-width: 0;
-  overflow: hidden;
   border-right: 1px solid var(--border-hairline);
   background-color: var(--bg-elevated);
   transition: background-color var(--duration-fast) var(--ease-standard);
@@ -146,21 +145,19 @@
   user-select: none;
 }
 
-/* Row 2: Swara (BLOCK flow preserves spaces; min-height prevents clipping) */
+/* Row 2: Swara (BLOCK flow preserves spaces; nowrap expands column instead of row height) */
 .cell-swara {
   display: block;
   min-width: 0;
   min-height: var(--swara-min-height, 4.6rem);
-  padding: 1.15em 4px 0.9em;
+  padding: 1.15em 8px 0.9em;
   font-family: var(--font-deva);
   font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.85;
   color: var(--ink-primary);
   text-align: center;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  word-break: keep-all;
+  white-space: pre;
   border-bottom: none;
   outline: none;
   cursor: text;
@@ -179,15 +176,14 @@
   display: block;
   min-width: 0;
   min-height: var(--lyric-min-height, 2.4rem);
-  padding: 0.28rem 4px 0.5rem;
+  padding: 0.28rem 8px 0.5rem;
   font-family: var(--font-deva);
   font-size: 1.02rem;
   font-weight: 500;
   line-height: 1.45;
   color: var(--ink-secondary);
   text-align: center;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
+  white-space: pre;
   border-top: none;
   outline: none;
   cursor: text;

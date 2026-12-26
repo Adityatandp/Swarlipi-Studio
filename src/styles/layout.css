@@ -686,7 +686,7 @@
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--keyboard-offset, 0px);
   z-index: var(--z-keypad-dock);
   background: var(--bg-dock);
   backdrop-filter: blur(12px);
@@ -694,6 +694,22 @@
   border-top: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-dock);
   padding: var(--space-2) var(--space-3) max(var(--space-2), env(safe-area-inset-bottom));
+  transition: bottom 0.08s linear;
+}
+
+html[data-keyboard-open='true'] .keypad-dock {
+  padding: 0.28rem var(--space-2);
+}
+
+html[data-keyboard-open='true'] .keypad-dock-inner {
+  gap: 0.22rem;
+}
+
+html[data-keyboard-open='true'] .keypad-btn {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 0.48rem;
+  font-size: 0.85rem;
 }
 
 .keypad-dock-inner {

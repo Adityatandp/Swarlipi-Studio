@@ -550,7 +550,7 @@ export class GridView {
       className: 'avartan-grid',
       dataset: { beats: String(chunkLen) },
       style: {
-        gridTemplateColumns: `repeat(${chunkLen}, minmax(0, 1fr))`,
+        gridTemplateColumns: `repeat(${chunkLen}, minmax(var(--beat-min-width, 58px), max-content))`,
       },
     });
 
