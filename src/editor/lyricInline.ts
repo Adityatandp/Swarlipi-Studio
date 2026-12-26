@@ -34,33 +34,74 @@ export function renderLyricToContainer(
     return;
   }
 
-  // Sweep-line event tree for clean nesting of overlapping/nested spans.
-  const boundaries = new Set<number>([0, lyric.length]);
-  for (const s of valid) {
-    boundaries.add(s.start);
-    boundaries.add(s.end);
-  }
-  const points = Array.from(boundaries).sort((a, b) => a - b);
+  // Build a proper DOM nesting tree so outer arcs span continuously across inner spans
+  // (fixes ((ab) cd), (ab (cd)), and nested group+meend rendering on lyrics).
+  const appendTree = (
+    parent: Node,
+    rangeStart: number,
+    rangeEnd: number,
+    pool: readonly LyricInlineSpan[],
+  ): void => {
+    const ordered = [...pool].sort((a, b) => a.start - b.start || b.end - a.end);
+    let pos = rangeStart;
+    let idx = 0;
 
-  // Track active spans from outer to inner.
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const segStart = points[i]!;
-    const segEnd = points[i + 1]!;
-    if (segEnd <= segStart) continue;
-    const text = lyric.slice(segStart, segEnd);
-    const active = valid.filter((s) => s.start <= segStart && s.end >= segEnd);
+    while (idx < ordered.length) {
+      const current = ordered[idx]!;
+      idx += 1;
 
-    let node: Node = document.createTextNode(text);
-    // Wrap innermost -> outermost so longer spans stay outside.
-    for (let j = active.length - 1; j >= 0; j -= 1) {
+      const sStart = Math.max(current.start, pos);
+      const sEnd = Math.min(current.end, rangeEnd);
+      if (sEnd <= sStart) {
+        continue;
+      }
+
+      if (sStart > pos) {
+        parent.appendChild(document.createTextNode(lyric.slice(pos, sStart)));
+      }
+
+      // Collect spans that belong inside [sStart, sEnd]; split any rare crossing span.
+      const inner: LyricInlineSpan[] = [];
+      const remainder: LyricInlineSpan[] = [];
+      while (idx < ordered.length) {
+        const next = ordered[idx]!;
+        if (next.start >= sEnd) {
+          break;
+        }
+        idx += 1;
+        const nStart = Math.max(next.start, sStart);
+        if (next.end <= sEnd) {
+          if (next.end > nStart) {
+            inner.push({ kind: next.kind, start: nStart, end: next.end });
+          }
+        } else {
+          if (sEnd > nStart) {
+            inner.push({ kind: next.kind, start: nStart, end: sEnd });
+          }
+          remainder.push({ kind: next.kind, start: sEnd, end: next.end });
+        }
+      }
+
       const span = document.createElement('span');
-      span.className = active[j]!.kind === 'group' ? 'swara-group' : 'swara-meend';
-      span.dataset['lyricSpan'] = active[j]!.kind;
-      span.appendChild(node);
-      node = span;
+      span.className = current.kind === 'group' ? 'swara-group' : 'swara-meend';
+      span.dataset['lyricSpan'] = current.kind;
+      appendTree(span, sStart, sEnd, inner);
+      parent.appendChild(span);
+
+      pos = sEnd;
+      if (remainder.length > 0) {
+        const rest = [...remainder, ...ordered.slice(idx)];
+        appendTree(parent, pos, rangeEnd, rest);
+        return;
+      }
     }
-    container.appendChild(node);
-  }
+
+    if (pos < rangeEnd) {
+      parent.appendChild(document.createTextNode(lyric.slice(pos, rangeEnd)));
+    }
+  };
+
+  appendTree(container, 0, lyric.length, valid);
 }
 
 /**

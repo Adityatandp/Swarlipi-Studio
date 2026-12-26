@@ -413,6 +413,28 @@ describe('Swarlipi Studio M3 — AST-Backed Editor, Modifiers, Accessibility & S
       { kind: 'group', start: 0, end: 4 },
       { kind: 'meend', start: 0, end: 4 },
     ]);
+
+    // Nested lyric Group: (सारे(मप)) must render a single continuous outer span wrapping the inner span
+    const lyric1 = getBeatLyric(1);
+    lyric1.focus();
+    lyric1.textContent = 'सारेमप';
+    collapseAtEnd(lyric1);
+    clickButton('#btnGroup');
+    clickButton('#btnGroup');
+    expect(lyric1.querySelectorAll('.swara-group')).toHaveLength(1);
+    const lyricOuterText = lyric1.querySelector('.swara-group')!.firstChild as Text;
+    const lyricInnerRange = document.createRange();
+    lyricInnerRange.setStart(lyricOuterText, 4);
+    lyricInnerRange.setEnd(lyricOuterText, 6);
+    const lyricSel = window.getSelection()!;
+    lyricSel.removeAllRanges();
+    lyricSel.addRange(lyricInnerRange);
+    clickButton('#btnGroup');
+    const lyricOuter = lyric1.querySelector(':scope > .swara-group');
+    const lyricInner = lyricOuter?.querySelector(':scope > .swara-group');
+    expect(lyricOuter?.textContent).toBe('सारेमप');
+    expect(lyricInner?.textContent).toBe('मप');
+    expect(lyric1.querySelectorAll('.swara-group')).toHaveLength(2);
     expect(document.querySelector('#btnMod_komal')?.getAttribute('aria-pressed')).toBe('false');
     expect(app.selection.hasPending()).toBe(false);
 

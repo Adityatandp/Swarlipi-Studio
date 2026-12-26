@@ -383,10 +383,6 @@ export class CellController {
       return;
     }
 
-    if (desc.field !== 'swaras') {
-      return;
-    }
-
     if (this.selection.isComposing() || e.isComposing) {
       return;
     }
@@ -397,7 +393,41 @@ export class CellController {
 
     const activeTypingSpan = this.selection.getTypingModifierSpan();
     const pending = this.selection.getPendingModifiers();
-    const hasPending = pending.alteration !== 'shuddha' || pending.octave !== 0;
+    const hasPending =
+      desc.field === 'swaras' && (pending.alteration !== 'shuddha' || pending.octave !== 0);
+
+    // Prevent Chromium from pulling keyboard text typed directly before/after a span
+    // (like .swara-group or .swara-meend) back inside the span in BOTH swara and lyric cells.
+    if (!hasPending && !(activeTypingSpan && desc.el.contains(activeTypingSpan))) {
+      const boundaryRange = this.selection.getContainedRange(desc.el);
+      if (boundaryRange && boundaryRange.collapsed && boundaryRange.startContainer === desc.el) {
+        const beforeNode =
+          boundaryRange.startOffset > 0
+            ? (desc.el.childNodes[boundaryRange.startOffset - 1] ?? null)
+            : null;
+        const afterNode = desc.el.childNodes[boundaryRange.startOffset] ?? null;
+        const isWrapSpan = (node: Node | null | undefined): boolean =>
+          node instanceof HTMLSpanElement &&
+          (node.classList.contains('swara-group') ||
+            node.classList.contains('swara-meend') ||
+            node.classList.contains('swara-ornament') ||
+            node.classList.contains('swara-note') ||
+            node.classList.contains('swara-kan') ||
+            node.classList.contains('swara-rest'));
+        if (isWrapSpan(beforeNode) || isWrapSpan(afterNode)) {
+          e.preventDefault();
+          const textNode = document.createTextNode(e.data.replace(/\u00a0/g, ' '));
+          desc.el.insertBefore(textNode, afterNode);
+          placeCaretAtNodeOffset(textNode, textNode.nodeValue?.length ?? 0);
+          this.markDirtyAndSync(desc);
+          return;
+        }
+      }
+    }
+
+    if (desc.field !== 'swaras') {
+      return;
+    }
 
     // Continuing multi-character Roman swara typing inside a single flat modifier span (fixes Bug #2).
     if (activeTypingSpan && desc.el.contains(activeTypingSpan)) {
@@ -440,31 +470,6 @@ export class CellController {
 
     // Starting a brand-new note with pending modifiers.
     if (!hasPending) {
-      // Prevent Chromium from pulling keyboard text typed directly before/after a span
-      // (like .swara-group or .swara-meend) back inside the span when no sibling text node exists.
-      const boundaryRange = this.selection.getContainedRange(desc.el);
-      if (boundaryRange && boundaryRange.collapsed && boundaryRange.startContainer === desc.el) {
-        const beforeNode =
-          boundaryRange.startOffset > 0
-            ? (desc.el.childNodes[boundaryRange.startOffset - 1] ?? null)
-            : null;
-        const afterNode = desc.el.childNodes[boundaryRange.startOffset] ?? null;
-        const isWrapSpan = (node: Node | null | undefined): boolean =>
-          node instanceof HTMLSpanElement &&
-          (node.classList.contains('swara-group') ||
-            node.classList.contains('swara-meend') ||
-            node.classList.contains('swara-ornament') ||
-            node.classList.contains('swara-note') ||
-            node.classList.contains('swara-kan') ||
-            node.classList.contains('swara-rest'));
-        if (isWrapSpan(beforeNode) || isWrapSpan(afterNode)) {
-          e.preventDefault();
-          const textNode = document.createTextNode(e.data.replace(/\u00a0/g, ' '));
-          desc.el.insertBefore(textNode, afterNode);
-          placeCaretAtNodeOffset(textNode, textNode.nodeValue?.length ?? 0);
-          this.markDirtyAndSync(desc);
-        }
-      }
       return;
     }
 
