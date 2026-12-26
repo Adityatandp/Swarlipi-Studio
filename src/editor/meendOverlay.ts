@@ -129,6 +129,10 @@ function drawOverlayPaths(
         const path = svg('path', {
           class: group.kind === 'group' ? 'group-arc' : 'meend-arc',
           d: `M ${x1} ${y} Q ${midX} ${ctrlY} ${x2} ${y}`,
+          fill: 'none',
+          stroke: group.kind === 'meend' ? '#6e1b28' : '#181310',
+          'stroke-width': '1.8',
+          'stroke-linecap': 'round',
           'data-meend-id': span.id,
           'data-span-kind': group.kind,
           'data-span-field': group.field,
@@ -190,6 +194,10 @@ function drawOverlayPaths(
       const path = svg('path', {
         class: group.kind === 'group' ? 'group-arc' : 'meend-arc',
         d: `M ${x1.toFixed(1)} ${yBase.toFixed(1)} Q ${midX.toFixed(1)} ${yCtrl.toFixed(1)} ${x2.toFixed(1)} ${yBase.toFixed(1)}`,
+        fill: 'none',
+        stroke: group.kind === 'meend' ? '#6e1b28' : '#181310',
+        'stroke-width': '1.8',
+        'stroke-linecap': 'round',
         'data-meend-id': span.id,
         'data-span-kind': group.kind,
         'data-span-field': group.field,

@@ -268,6 +268,13 @@ function applyBeatsLayoutToClone(clone: HTMLElement, settings: PdfExportSettings
     return;
   }
 
+  const reindexCell = (cell: Element, localIdx: number): void => {
+    cell.setAttribute('data-beat-index', String(localIdx));
+    cell.querySelectorAll('[data-beat-index]').forEach((child) => {
+      child.setAttribute('data-beat-index', String(localIdx));
+    });
+  };
+
   const blocks = clone.querySelectorAll<HTMLElement>('.avartan-block');
   blocks.forEach((block) => {
     const splitEl = block.querySelector<HTMLElement>(':scope > .avartan-split');
@@ -293,11 +300,12 @@ function applyBeatsLayoutToClone(clone: HTMLElement, settings: PdfExportSettings
         halves.forEach((half, idx) => {
           const cells = Array.from(half.querySelectorAll('.beat-cell'));
           spanParts.push({ spans: parseOverlaySpans(half), offset });
-          if (idx > 0) {
-            for (const c of cells) {
+          cells.forEach((c, localIdx) => {
+            reindexCell(c, offset + localIdx);
+            if (idx > 0) {
               firstGrid.appendChild(c);
             }
-          }
+          });
           offset += cells.length;
         });
         const merged = mergeOverlaySpans(spanParts);
@@ -330,7 +338,10 @@ function applyBeatsLayoutToClone(clone: HTMLElement, settings: PdfExportSettings
       const halfGrid = el('div', { className: 'avartan-grid' });
       for (let i = startIdx; i < endIdx; i += 1) {
         const cell = cells[i];
-        if (cell) halfGrid.appendChild(cell);
+        if (cell) {
+          reindexCell(cell, i - startIdx);
+          halfGrid.appendChild(cell);
+        }
       }
       const overlay = svg('svg', {
         class: 'meend-overlay',

@@ -109,8 +109,8 @@
   display: block !important;
   white-space: pre-wrap;
   overflow-wrap: break-word;
-  font-size: 0.78rem;
-  line-height: 1.25;
+  font-size: 0.74rem;
+  line-height: 1.22;
   color: #181310;
 }
 
@@ -127,35 +127,34 @@
 
 .pdf-export-mode .meta-bar,
 .pdf-export-stage .meta-bar {
-  margin-bottom: 0.55rem !important;
-  padding-bottom: 0.45rem !important;
+  margin-bottom: 0.5rem !important;
+  padding-bottom: 0.4rem !important;
 }
 
 .pdf-export-mode .meta-grid,
 .pdf-export-stage .meta-grid {
   display: grid !important;
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 0.22rem 0.65rem !important;
+  gap: 0.28rem 0.7rem !important;
 }
 
 .pdf-export-mode .meta-details,
 .pdf-export-stage .meta-details {
   margin-top: 0.35rem !important;
-  padding-top: 0.3rem !important;
+  padding-top: 0.32rem !important;
 }
 
 .pdf-export-mode .meta-grid-wide,
 .pdf-export-stage .meta-grid-wide {
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 0.18rem 0.65rem !important;
+  gap: 0.24rem 0.7rem !important;
 }
 
 .pdf-export-mode .meta-field,
 .pdf-export-stage .meta-field {
-  flex-direction: row !important;
-  flex-wrap: wrap !important;
-  align-items: baseline !important;
-  gap: 0.08rem 0.28rem !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 0.06rem !important;
 }
 
 .pdf-export-mode .meta-field-span-2,
@@ -166,12 +165,13 @@
 .pdf-export-mode .meta-label,
 .pdf-export-stage .meta-label {
   font-size: 0.62rem !important;
+  line-height: 1.2 !important;
   letter-spacing: 0.03em !important;
 }
 
 .pdf-export-mode .meta-label::after,
 .pdf-export-stage .meta-label::after {
-  content: ':';
+  content: none;
 }
 
 .pdf-export-mode .sections-container,
