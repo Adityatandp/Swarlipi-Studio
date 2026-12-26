@@ -146,19 +146,28 @@ function drawOverlayPaths(
     return;
   }
 
-  overlay.setAttribute('viewBox', `0 0 ${wrapperRect.width} ${wrapperRect.height}`);
-  overlay.setAttribute('width', String(wrapperRect.width));
-  overlay.setAttribute('height', String(wrapperRect.height));
+  const gridEl = wrapper.querySelector<HTMLElement>('.avartan-grid');
+  const overlayW = Math.max(wrapperRect.width, gridEl?.scrollWidth ?? 0);
+  const overlayH = Math.max(wrapperRect.height, gridEl?.scrollHeight ?? 0);
+
+  overlay.setAttribute('viewBox', `0 0 ${overlayW} ${overlayH}`);
+  overlay.setAttribute('width', String(overlayW));
+  overlay.setAttribute('height', String(overlayH));
+  overlay.style.width = `${overlayW}px`;
+  overlay.style.height = `${overlayH}px`;
 
   for (const group of series) {
     const cellClass = group.field === 'lyric' ? '.cell-lyric' : '.cell-swara';
+    const allCells = Array.from(wrapper.querySelectorAll<HTMLElement>(cellClass));
     for (const { span, lane } of assignLanes(group.spans)) {
-      const startCell = wrapper.querySelector<HTMLElement>(
-        `${cellClass}[data-beat-index="${span.startBeat}"]`,
-      );
-      const endCell = wrapper.querySelector<HTMLElement>(
-        `${cellClass}[data-beat-index="${span.endBeat}"]`,
-      );
+      const startCell =
+        wrapper.querySelector<HTMLElement>(`${cellClass}[data-beat-index="${span.startBeat}"]`) ??
+        allCells[span.startBeat] ??
+        null;
+      const endCell =
+        wrapper.querySelector<HTMLElement>(`${cellClass}[data-beat-index="${span.endBeat}"]`) ??
+        allCells[span.endBeat] ??
+        null;
       if (!startCell || !endCell) {
         continue;
       }

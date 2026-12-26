@@ -87,8 +87,18 @@
 
 .pdf-export-mode .cell-swara,
 .pdf-export-stage .cell-swara {
-  padding-top: 1.4em !important;
-  padding-bottom: 1.1em !important;
+  font-size: 0.98rem !important;
+  padding: 1.4em 3px 1.1em !important;
+}
+
+.pdf-export-mode .cell-swara .swara-note,
+.pdf-export-stage .cell-swara .swara-note {
+  margin: 0 0.03em !important;
+}
+
+.pdf-export-mode .cell-swara .swara-note + .swara-note,
+.pdf-export-stage .cell-swara .swara-note + .swara-note {
+  margin-left: 0.06em !important;
 }
 
 .pdf-export-mode input,
@@ -366,8 +376,8 @@
 
   .cell-swara {
     color: #111111 !important;
-    padding-top: 1.4em !important;
-    padding-bottom: 1.1em !important;
+    font-size: 0.98rem !important;
+    padding: 1.4em 3px 1.1em !important;
   }
 
   .cell-lyric {
