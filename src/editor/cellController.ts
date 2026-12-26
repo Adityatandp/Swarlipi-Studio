@@ -921,11 +921,13 @@ export class CellController {
 
     this.selection.clearSavedRange();
     if (desc.field === 'lyric') {
+      const caretOffset = this.getCaretCharOffset(desc.el);
       const parsed = parseLyricDom(desc.el);
       const sanitized = sanitizeLyricText(parsed.lyric);
       if (desc.mode === 'metered') {
         renderLyricToContainer(desc.el, sanitized, parsed.lyricSpans);
       }
+      this.restoreCaretCharOffset(desc.el, caretOffset);
       this.store.dispatch(
         (doc) =>
           this.updateCellInDoc(doc, desc, (cell) => ({
@@ -1157,9 +1159,66 @@ export class CellController {
     this.selection.clearSavedRange();
   }
 
+  private getCaretCharOffset(container: HTMLElement): number {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) {
+      return (container.textContent ?? '').length;
+    }
+    const range = sel.getRangeAt(0);
+    if (!container.contains(range.endContainer)) {
+      return (container.textContent ?? '').length;
+    }
+    const pre = document.createRange();
+    pre.selectNodeContents(container);
+    pre.setEnd(range.endContainer, range.endOffset);
+    return pre.toString().length;
+  }
+
+  private restoreCaretCharOffset(container: HTMLElement, targetOffset: number): void {
+    const sel = window.getSelection();
+    if (!sel) {
+      return;
+    }
+    const totalLen = (container.textContent ?? '').length;
+    const clamped = Math.max(0, Math.min(totalLen, targetOffset));
+    const range = document.createRange();
+
+    if (clamped >= totalLen) {
+      // Place caret strictly at the end of container (outside any trailing span).
+      range.selectNodeContents(container);
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      return;
+    }
+
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    let remaining = clamped;
+    let node = walker.nextNode();
+    while (node) {
+      const len = node.nodeValue?.length ?? 0;
+      if (remaining <= len) {
+        range.setStart(node, remaining);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return;
+      }
+      remaining -= len;
+      node = walker.nextNode();
+    }
+
+    range.selectNodeContents(container);
+    range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
   private normalizeAndCommitCell(desc: ActiveCellDescriptor): void {
+    const caretOffset = this.getCaretCharOffset(desc.el);
     const ast = domToAst(desc.el);
     renderAstToContainer(desc.el, ast);
+    this.restoreCaretCharOffset(desc.el, caretOffset);
     this.store.dispatch(
       (doc) => this.updateCellInDoc(doc, desc, (cell) => ({ ...cell, swaras: ast })),
       { history: 'push', reason: 'cell:modify' },

@@ -352,6 +352,17 @@ describe('Swarlipi Studio M3 — AST-Backed Editor, Modifiers, Accessibility & S
     collapseAtEnd(beat0);
     clickButton('button[data-swara="सा"]');
     expect(beat0.textContent).toBe('सा');
+
+    // Verify caret stays AFTER wrapped Group/Meend spans (never jumps before offset 0)
+    const beat7 = getBeatSwara(7);
+    beat7.focus();
+    collapseAtEnd(beat7);
+    clickButton('button[data-swara="सा"]');
+    clickButton('#btnGroup');
+    clickButton('button[data-swara="रे"]');
+    clickButton('#btnGroup');
+    clickButton('button[data-swara="ग"]');
+    expect(beat7.textContent).toBe('सारेग');
   });
 
   it('blocks modifiers, Kan, Group, and Meend inside lyric cells with zero state leak onto next swara', () => {
