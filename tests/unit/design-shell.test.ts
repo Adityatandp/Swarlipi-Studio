@@ -135,9 +135,9 @@ describe('Design System & PWA Shell (M1)', () => {
     expect(css).toContain(".swara-note[data-alteration='komal'][data-octave='-2']::after");
   });
 
-  it('print.css defines A4 landscape @page, print chrome hiding, pagination guards, and PDF stage', () => {
+  it('print.css defines A4 portrait @page, print chrome hiding, pagination guards, and PDF stage', () => {
     const css = readText('src/styles/print.css');
-    expect(css).toMatch(/@page\s*\{[^}]*size:\s*A4\s+landscape/);
+    expect(css).toMatch(/@page\s*\{[^}]*size:\s*A4\s+portrait/);
     expect(css).toContain('@media print');
     expect(css).toContain('.pdf-export-stage');
     expect(css).toContain('break-inside: avoid');

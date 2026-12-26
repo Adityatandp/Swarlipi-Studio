@@ -1,11 +1,11 @@
 /* Swarlipi Studio — Vector @media print & Off-Screen Client PDF Stage
- * Provides crisp A4 landscape parity between native Print (Ctrl+P) and
- * lazy-loaded html2canvas-pro + jsPDF exports.
+ * Default priority: A4 Portrait (210 × 297 mm) with dynamic Landscape/Letter/Legal
+ * support via the Page Setup modal.
  */
 
 @page {
-  size: A4 landscape;
-  margin: 10mm;
+  size: A4 portrait;
+  margin: 12mm;
 }
 
 /* Off-screen fixed-width capture stage used by client PDF exporter (M4) */
@@ -13,10 +13,10 @@
   position: fixed;
   left: -10000px;
   top: 0;
-  width: 1050px;
+  width: 794px;
   background: #ffffff;
   color: #181310;
-  padding: 16px 20px;
+  padding: 14px 16px;
   z-index: -1;
   pointer-events: none;
 }
@@ -54,6 +54,24 @@
   min-width: 0 !important;
   width: 100% !important;
   border-color: #181310 !important;
+}
+
+.pdf-export-mode .beat-cell,
+.pdf-export-stage .beat-cell {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+}
+
+.pdf-export-stage .cell-swara,
+.pdf-export-stage .cell-lyric {
+  white-space: pre-wrap !important;
+  overflow-wrap: break-word !important;
+}
+
+.pdf-export-stage .avartan-split {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .pdf-export-mode .beat-cell.selected,
@@ -258,8 +276,16 @@
   }
 
   .beat-cell {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
     border-right-color: #c9bfb2 !important;
     background: #ffffff !important;
+  }
+
+  .cell-swara,
+  .cell-lyric {
+    white-space: pre-wrap !important;
+    overflow-wrap: break-word !important;
   }
 
   .beat-cell.vibhag-start {

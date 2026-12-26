@@ -1,33 +1,143 @@
 import {
+  DEFAULT_PDF_SETTINGS,
   getPdfPageRanges,
   getPdfProtectedAreas,
+  resolvePdfPageGeometry,
   sanitizeFilename,
+  shouldSplitBeatsForPdf,
+  type CrossBeatMeend,
+  type PdfBeatsLayout,
+  type PdfExportSettings,
+  type PdfFontScale,
+  type PdfImageFormat,
+  type PdfMarginPreset,
+  type PdfOrientation,
   type PdfPageRange,
+  type PdfPaperSize,
   type PluginContext,
   type SwarlipiDocument,
   type SwarlipiPlugin,
 } from '../../core';
-import { drawMeendPaths } from '../../editor/meendOverlay';
+import {
+  drawMeendPaths,
+  hasAnyOverlaySpans,
+  type AvartanOverlaySpans,
+} from '../../editor/meendOverlay';
 import { el, svg } from '../../ui/dom';
+import type { OpenModalOptions } from '../../ui/modal';
 
-const PDF_STAGE_WIDTH_PX = 1050;
-const A4_LANDSCAPE_WIDTH_MM = 297;
-const A4_LANDSCAPE_HEIGHT_MM = 210;
-const MARGIN_LEFT_MM = 10;
-const MARGIN_RIGHT_MM = 10;
-const MARGIN_TOP_MM = 10;
-const MARGIN_BOTTOM_MM = 14;
-const CONTENT_WIDTH_MM = A4_LANDSCAPE_WIDTH_MM - MARGIN_LEFT_MM - MARGIN_RIGHT_MM;
-const CONTENT_HEIGHT_MM = A4_LANDSCAPE_HEIGHT_MM - MARGIN_TOP_MM - MARGIN_BOTTOM_MM;
+const PDF_SETTINGS_KEY = 'swarlipi_pdf_settings';
+const DYNAMIC_PAGE_STYLE_ID = 'swarlipi-dynamic-page-style';
+
+function isValidPaperSize(v: unknown): v is PdfPaperSize {
+  return v === 'a4' || v === 'letter' || v === 'legal';
+}
+function isValidOrientation(v: unknown): v is PdfOrientation {
+  return v === 'portrait' || v === 'landscape';
+}
+function isValidMargins(v: unknown): v is PdfMarginPreset {
+  return v === 'compact' || v === 'standard' || v === 'wide';
+}
+function isValidBeatsLayout(v: unknown): v is PdfBeatsLayout {
+  return v === 'auto' || v === 'editor' || v === 'full';
+}
+function isValidFontScale(v: unknown): v is PdfFontScale {
+  return v === 90 || v === 100 || v === 110;
+}
+function isValidImageFormat(v: unknown): v is PdfImageFormat {
+  return v === 'png' || v === 'jpeg';
+}
+
+/** Load persisted PDF Page Setup preferences safely from localStorage. */
+export function loadPdfSettings(): PdfExportSettings {
+  try {
+    const raw = localStorage.getItem(PDF_SETTINGS_KEY);
+    if (!raw) return { ...DEFAULT_PDF_SETTINGS };
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    return {
+      paperSize: isValidPaperSize(parsed['paperSize'])
+        ? parsed['paperSize']
+        : DEFAULT_PDF_SETTINGS.paperSize,
+      orientation: isValidOrientation(parsed['orientation'])
+        ? parsed['orientation']
+        : DEFAULT_PDF_SETTINGS.orientation,
+      margins: isValidMargins(parsed['margins']) ? parsed['margins'] : DEFAULT_PDF_SETTINGS.margins,
+      beatsLayout: isValidBeatsLayout(parsed['beatsLayout'])
+        ? parsed['beatsLayout']
+        : DEFAULT_PDF_SETTINGS.beatsLayout,
+      fontScale: isValidFontScale(parsed['fontScale'])
+        ? parsed['fontScale']
+        : DEFAULT_PDF_SETTINGS.fontScale,
+      showDetails:
+        typeof parsed['showDetails'] === 'boolean'
+          ? parsed['showDetails']
+          : DEFAULT_PDF_SETTINGS.showDetails,
+      showLegend:
+        typeof parsed['showLegend'] === 'boolean'
+          ? parsed['showLegend']
+          : DEFAULT_PDF_SETTINGS.showLegend,
+      showTheka:
+        typeof parsed['showTheka'] === 'boolean'
+          ? parsed['showTheka']
+          : DEFAULT_PDF_SETTINGS.showTheka,
+      showPageNumbers:
+        typeof parsed['showPageNumbers'] === 'boolean'
+          ? parsed['showPageNumbers']
+          : DEFAULT_PDF_SETTINGS.showPageNumbers,
+      showRunningHeader:
+        typeof parsed['showRunningHeader'] === 'boolean'
+          ? parsed['showRunningHeader']
+          : DEFAULT_PDF_SETTINGS.showRunningHeader,
+      showFooter:
+        typeof parsed['showFooter'] === 'boolean'
+          ? parsed['showFooter']
+          : DEFAULT_PDF_SETTINGS.showFooter,
+      footerText:
+        typeof parsed['footerText'] === 'string'
+          ? parsed['footerText'].slice(0, 80)
+          : DEFAULT_PDF_SETTINGS.footerText,
+      imageFormat: isValidImageFormat(parsed['imageFormat'])
+        ? parsed['imageFormat']
+        : DEFAULT_PDF_SETTINGS.imageFormat,
+    };
+  } catch {
+    return { ...DEFAULT_PDF_SETTINGS };
+  }
+}
+
+/** Save PDF Page Setup preferences to localStorage (fails silently if storage is blocked). */
+export function savePdfSettings(settings: PdfExportSettings): void {
+  try {
+    localStorage.setItem(PDF_SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // Ignore quota / privacy mode errors.
+  }
+}
+
+/** Apply dynamic `@page` size and margin rules for native browser Print / Vector PDF. */
+export function applyDynamicPrintPageStyle(settings: PdfExportSettings): void {
+  if (typeof document === 'undefined') return;
+  const geo = resolvePdfPageGeometry(settings);
+  const paperKeyword =
+    geo.paperSize === 'a4' ? 'A4' : geo.paperSize === 'letter' ? 'letter' : 'legal';
+  let styleEl = document.getElementById(DYNAMIC_PAGE_STYLE_ID) as HTMLStyleElement | null;
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = DYNAMIC_PAGE_STYLE_ID;
+    document.head.appendChild(styleEl);
+  }
+  styleEl.textContent = `@page { size: ${paperKeyword} ${geo.orientation}; margin: ${geo.marginTopMm}mm ${geo.marginRightMm}mm ${geo.marginBottomMm}mm ${geo.marginLeftMm}mm; }`;
+}
 
 /**
  * Slice a rendered canvas vertically onto a white-backed temporary canvas before
- * JPEG encoding so transparent regions never turn dark/black (fixes Bug #9).
+ * encoding as PNG (lossless, default for razor-sharp notation marks) or JPEG.
  */
 export function renderPdfSliceToDataUrl(
   sourceCanvas: HTMLCanvasElement,
   range: PdfPageRange,
-  quality = 0.96,
+  format: PdfImageFormat = 'png',
+  quality = 0.95,
 ): string {
   const startY = Math.max(0, Math.floor(range.start));
   const sliceHeight = Math.max(1, Math.round(range.end - startY));
@@ -52,21 +162,211 @@ export function renderPdfSliceToDataUrl(
     );
   }
 
-  return sliceCanvas.toDataURL('image/jpeg', quality);
+  return format === 'jpeg'
+    ? sliceCanvas.toDataURL('image/jpeg', quality)
+    : sliceCanvas.toDataURL('image/png');
+}
+
+function parseOverlaySpans(wrapper: HTMLElement): AvartanOverlaySpans | null {
+  const raw = wrapper.dataset['overlaySpans'] ?? wrapper.dataset['meendSpans'];
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (Array.isArray(parsed)) {
+      return { meendSpans: parsed as CrossBeatMeend[] };
+    }
+    if (parsed && typeof parsed === 'object') {
+      return parsed as AvartanOverlaySpans;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function clipSpanList(
+  spans: readonly CrossBeatMeend[] | undefined,
+  start: number,
+  end: number,
+): CrossBeatMeend[] | undefined {
+  if (!spans || spans.length === 0) return undefined;
+  const clipped = spans
+    .filter((s) => s.endBeat >= start && s.startBeat < end)
+    .map((s) => ({
+      ...s,
+      startBeat: Math.max(s.startBeat, start) - start,
+      endBeat: Math.min(s.endBeat, end - 1) - start,
+    }))
+    .filter((s) => s.endBeat > s.startBeat);
+  return clipped.length > 0 ? clipped : undefined;
+}
+
+function clipOverlaySpans(
+  spans: AvartanOverlaySpans | null,
+  start: number,
+  end: number,
+): AvartanOverlaySpans | undefined {
+  if (!spans) return undefined;
+  const out: AvartanOverlaySpans = {};
+  const meendSpans = clipSpanList(spans.meendSpans, start, end);
+  const groupSpans = clipSpanList(spans.groupSpans, start, end);
+  const lyricMeendSpans = clipSpanList(spans.lyricMeendSpans, start, end);
+  const lyricGroupSpans = clipSpanList(spans.lyricGroupSpans, start, end);
+  if (meendSpans) out.meendSpans = meendSpans;
+  if (groupSpans) out.groupSpans = groupSpans;
+  if (lyricMeendSpans) out.lyricMeendSpans = lyricMeendSpans;
+  if (lyricGroupSpans) out.lyricGroupSpans = lyricGroupSpans;
+  return hasAnyOverlaySpans(out) ? out : undefined;
+}
+
+function mergeOverlaySpans(
+  halves: Array<{ spans: AvartanOverlaySpans | null; offset: number }>,
+): AvartanOverlaySpans | undefined {
+  const meendSpans: CrossBeatMeend[] = [];
+  const groupSpans: CrossBeatMeend[] = [];
+  const lyricMeendSpans: CrossBeatMeend[] = [];
+  const lyricGroupSpans: CrossBeatMeend[] = [];
+  const shift = (
+    list: readonly CrossBeatMeend[] | undefined,
+    offset: number,
+    dst: CrossBeatMeend[],
+  ) => {
+    if (!list) return;
+    for (const s of list) {
+      dst.push({ ...s, startBeat: s.startBeat + offset, endBeat: s.endBeat + offset });
+    }
+  };
+  for (const h of halves) {
+    if (!h.spans) continue;
+    shift(h.spans.meendSpans, h.offset, meendSpans);
+    shift(h.spans.groupSpans, h.offset, groupSpans);
+    shift(h.spans.lyricMeendSpans, h.offset, lyricMeendSpans);
+    shift(h.spans.lyricGroupSpans, h.offset, lyricGroupSpans);
+  }
+  const out: AvartanOverlaySpans = {};
+  if (meendSpans.length > 0) out.meendSpans = meendSpans;
+  if (groupSpans.length > 0) out.groupSpans = groupSpans;
+  if (lyricMeendSpans.length > 0) out.lyricMeendSpans = lyricMeendSpans;
+  if (lyricGroupSpans.length > 0) out.lyricGroupSpans = lyricGroupSpans;
+  return hasAnyOverlaySpans(out) ? out : undefined;
 }
 
 /**
- * Safely clone the live `.sheet-paper` element onto an off-screen `1050px` fixed-width
- * stage using pure DOM `cloneNode(true)` (ZERO `innerHTML`), syncing print-mirror
- * metadata text values so long inputs wrap cleanly without horizontal truncation (fixes Bug #9 & A8).
+ * Re-layout a cloned `.avartan-block` into split 2-half grids (e.g., 8+8 for Teentaal)
+ * or merge a split avartan back into a single full row for PDF export.
  */
-export function buildPdfExportStage(sourceSheet: HTMLElement): HTMLElement {
+function applyBeatsLayoutToClone(clone: HTMLElement, settings: PdfExportSettings): void {
+  if (settings.beatsLayout === 'editor') {
+    return;
+  }
+
+  const blocks = clone.querySelectorAll<HTMLElement>('.avartan-block');
+  blocks.forEach((block) => {
+    const splitEl = block.querySelector<HTMLElement>(':scope > .avartan-split');
+    const singleWrapper = block.querySelector<HTMLElement>(
+      ':scope > .avartan-scroll > .avartan-wrapper',
+    );
+
+    if (splitEl) {
+      const halves = Array.from(
+        splitEl.querySelectorAll<HTMLElement>(':scope > .avartan-scroll > .avartan-wrapper'),
+      );
+      if (halves.length < 2) return;
+      const allCells = halves.flatMap((h) => Array.from(h.querySelectorAll('.beat-cell')));
+      const wantSplit = shouldSplitBeatsForPdf(settings, allCells.length);
+      if (wantSplit === false) {
+        // Merge split halves into a single full row
+        const firstScroll = splitEl.querySelector<HTMLElement>(':scope > .avartan-scroll');
+        const firstWrapper = halves[0]!;
+        const firstGrid = firstWrapper.querySelector<HTMLElement>('.avartan-grid');
+        if (!firstScroll || !firstGrid) return;
+        let offset = 0;
+        const spanParts: Array<{ spans: AvartanOverlaySpans | null; offset: number }> = [];
+        halves.forEach((half, idx) => {
+          const cells = Array.from(half.querySelectorAll('.beat-cell'));
+          spanParts.push({ spans: parseOverlaySpans(half), offset });
+          if (idx > 0) {
+            for (const c of cells) {
+              firstGrid.appendChild(c);
+            }
+          }
+          offset += cells.length;
+        });
+        const merged = mergeOverlaySpans(spanParts);
+        if (merged) {
+          firstWrapper.dataset['overlaySpans'] = JSON.stringify(merged);
+        } else {
+          delete firstWrapper.dataset['overlaySpans'];
+          delete firstWrapper.dataset['meendSpans'];
+        }
+        splitEl.replaceWith(firstScroll);
+      }
+      return;
+    }
+
+    if (!singleWrapper) return;
+    const grid = singleWrapper.querySelector<HTMLElement>('.avartan-grid');
+    if (!grid) return;
+    const cells = Array.from(grid.querySelectorAll<HTMLElement>(':scope > .beat-cell'));
+    const wantSplit = shouldSplitBeatsForPdf(settings, cells.length);
+    if (wantSplit !== true) return;
+
+    const firstHalfCount = Math.ceil(cells.length / 2);
+    const fullSpans = parseOverlaySpans(singleWrapper);
+    const parentScroll = singleWrapper.parentElement;
+    if (!parentScroll) return;
+
+    const buildHalf = (startIdx: number, endIdx: number): HTMLElement => {
+      const halfScroll = el('div', { className: 'avartan-scroll' });
+      const halfWrapper = el('div', { className: 'avartan-wrapper' });
+      const halfGrid = el('div', { className: 'avartan-grid' });
+      for (let i = startIdx; i < endIdx; i += 1) {
+        const cell = cells[i];
+        if (cell) halfGrid.appendChild(cell);
+      }
+      const overlay = svg('svg', {
+        class: 'meend-overlay',
+        'aria-hidden': 'true',
+        focusable: 'false',
+      });
+      halfWrapper.appendChild(halfGrid);
+      halfWrapper.appendChild(overlay);
+      const clipped = clipOverlaySpans(fullSpans, startIdx, endIdx);
+      if (clipped) {
+        halfWrapper.dataset['overlaySpans'] = JSON.stringify(clipped);
+      }
+      halfScroll.appendChild(halfWrapper);
+      return halfScroll;
+    };
+
+    const splitWrap = el('div', {
+      className: 'avartan-split',
+      children: [buildHalf(0, firstHalfCount), buildHalf(firstHalfCount, cells.length)],
+    });
+    parentScroll.replaceWith(splitWrap);
+  });
+}
+
+/**
+ * Safely clone the live `.sheet-paper` element onto an off-screen fixed-width
+ * stage using pure DOM `cloneNode(true)` (ZERO `innerHTML`), syncing print-mirror
+ * metadata text values and applying the chosen Page Setup options.
+ */
+export function buildPdfExportStage(
+  sourceSheet: HTMLElement,
+  settings: PdfExportSettings = DEFAULT_PDF_SETTINGS,
+): HTMLElement {
+  const geo = resolvePdfPageGeometry(settings);
   const stage = document.createElement('div');
   stage.className = 'pdf-export-stage';
   stage.setAttribute('aria-hidden', 'true');
-  stage.style.width = `${PDF_STAGE_WIDTH_PX}px`;
+  stage.style.width = `${geo.stageWidthPx}px`;
 
   const clone = sourceSheet.cloneNode(true) as HTMLElement;
+
+  if (settings.fontScale !== 100) {
+    clone.style.fontSize = `${settings.fontScale}%`;
+  }
 
   // Sync live title value into the cloned `.meta-title-print` mirror.
   const liveTitle = sourceSheet.querySelector<HTMLInputElement>('#metaTitle');
@@ -101,6 +401,17 @@ export function buildPdfExportStage(sourceSheet: HTMLElement): HTMLElement {
     }
   });
 
+  // Apply visibility options
+  if (!settings.showDetails) {
+    clone.querySelectorAll('.meta-details').forEach((n) => n.remove());
+  }
+  if (!settings.showLegend) {
+    clone.querySelectorAll('.notation-legend').forEach((n) => n.remove());
+  }
+  if (!settings.showTheka) {
+    clone.querySelectorAll('.cell-theka').forEach((n) => n.remove());
+  }
+
   // Remove interactive chrome and editor affordances inside cloned tree cleanly.
   clone.querySelectorAll('.no-print, .no-pdf').forEach((node) => node.remove());
   clone
@@ -111,34 +422,70 @@ export function buildPdfExportStage(sourceSheet: HTMLElement): HTMLElement {
     node.setAttribute('spellcheck', 'false');
   });
 
+  // Apply Portrait auto-split (8+8) or Full Row override
+  applyBeatsLayoutToClone(clone, settings);
+
   stage.appendChild(clone);
   return stage;
 }
 
 /**
- * Recalculate any cross-beat SVG `.meend-overlay` arcs against the fixed `1050px`
+ * Recalculate any cross-beat SVG `.meend-overlay` arcs against the active
  * PDF stage geometry so arcs match cell centers accurately even when exported from a phone.
  */
-function reflowStageMeendOverlays(sourceSheet: HTMLElement, stage: HTMLElement): void {
-  const selector = '.avartan-wrapper[data-overlay-spans], .avartan-wrapper[data-meend-spans]';
-  const sourceWrappers = sourceSheet.querySelectorAll<HTMLElement>(selector);
-  const stageWrappers = stage.querySelectorAll<HTMLElement>(selector);
+function reflowStageMeendOverlays(stage: HTMLElement): void {
+  const stageWrappers = stage.querySelectorAll<HTMLElement>(
+    '.avartan-wrapper[data-overlay-spans], .avartan-wrapper[data-meend-spans]',
+  );
 
-  stageWrappers.forEach((wrapper, index) => {
+  stageWrappers.forEach((wrapper) => {
     const overlay = wrapper.querySelector<SVGSVGElement>(':scope > .meend-overlay');
-    const raw =
-      sourceWrappers[index]?.dataset['overlaySpans'] ??
-      sourceWrappers[index]?.dataset['meendSpans'] ??
-      wrapper.dataset['overlaySpans'] ??
-      wrapper.dataset['meendSpans'];
-    if (!overlay || !raw) return;
-    try {
-      const spans = JSON.parse(raw) as Parameters<typeof drawMeendPaths>[2];
-      drawMeendPaths(wrapper, overlay, spans);
-    } catch {
-      // Keep cloned overlay if span metadata cannot be parsed.
-    }
+    const spans = parseOverlaySpans(wrapper);
+    if (!overlay || !spans || !hasAnyOverlaySpans(spans)) return;
+    drawMeendPaths(wrapper, overlay, spans);
   });
+}
+
+/**
+ * Render a Unicode string (including Devanagari) onto a tiny crisp canvas strip
+ * so jsPDF running headers and footers display Hindi text accurately without garbled boxes.
+ */
+function renderHeaderFooterStrip(
+  text: string,
+  widthMm: number,
+  align: 'left' | 'right',
+  color = '#66564b',
+  fontSizePx = 22,
+): { dataUrl: string; heightMm: number } | null {
+  if (typeof document === 'undefined' || !text.trim()) return null;
+  const pxPerMm = 6;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(10, Math.round(widthMm * pxPerMm));
+  canvas.height = Math.round(fontSizePx * 1.65);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = color;
+  ctx.font = `500 ${fontSizePx}px "Noto Sans Devanagari", "Inter", sans-serif`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = align;
+  ctx.fillText(text, align === 'right' ? canvas.width : 0, canvas.height / 2);
+  return {
+    dataUrl: canvas.toDataURL('image/png'),
+    heightMm: canvas.height / pxPerMm,
+  };
+}
+
+function buildRunningHeaderText(doc: SwarlipiDocument): string {
+  const parts: string[] = [];
+  if (doc.meta.title.trim()) parts.push(doc.meta.title.trim());
+  if (doc.meta.raga?.trim()) parts.push(`Raga ${doc.meta.raga.trim()}`);
+  if (doc.taal?.id?.trim()) {
+    const taalLabel = doc.taal.id.charAt(0).toUpperCase() + doc.taal.id.slice(1);
+    parts.push(taalLabel);
+  }
+  return parts.join('  •  ');
 }
 
 export interface PdfExportDependencies {
@@ -146,7 +493,7 @@ export interface PdfExportDependencies {
     (element: HTMLElement, options?: Record<string, unknown>) => Promise<HTMLCanvasElement>
   >;
   loadJsPdf?: () => Promise<
-    new (options: { orientation: 'landscape'; unit: 'mm'; format: 'a4' }) => {
+    new (options: { orientation: PdfOrientation; unit: 'mm'; format: PdfPaperSize }) => {
       internal: { pageSize: { getWidth(): number; getHeight(): number } };
       addPage(): void;
       addImage(imageData: string, format: string, x: number, y: number, w: number, h: number): void;
@@ -165,14 +512,19 @@ export interface PdfExportDependencies {
 }
 
 /**
- * Render the active `.sheet-paper` to a multi-page A4 landscape PDF file using
- * lazy-loaded `html2canvas-pro` and `jspdf`.
+ * Render the active `.sheet-paper` to a multi-page PDF file using lazy-loaded
+ * `html2canvas-pro` and `jspdf` honoring the selected Page Setup options.
+ * Defaults to Portrait A4 with Split 8+8 for 12+ beat taals.
  */
 export async function exportSheetToPdf(
   doc: SwarlipiDocument,
   sourceSheet: HTMLElement,
   deps: PdfExportDependencies = {},
+  settingsInput: Partial<PdfExportSettings> = {},
 ): Promise<{ pages: number; filename: string } | { pages: 0; empty: true }> {
+  const settings: PdfExportSettings = { ...DEFAULT_PDF_SETTINGS, ...settingsInput };
+  const geo = resolvePdfPageGeometry(settings);
+
   const loadHtml2Canvas =
     deps.loadHtml2Canvas ??
     (async () => {
@@ -198,7 +550,7 @@ export async function exportSheetToPdf(
     await document.fonts.ready;
   }
 
-  const stage = buildPdfExportStage(sourceSheet);
+  const stage = buildPdfExportStage(sourceSheet, settings);
   document.body.appendChild(stage);
 
   try {
@@ -206,9 +558,9 @@ export async function exportSheetToPdf(
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     }
 
-    reflowStageMeendOverlays(sourceSheet, stage);
+    reflowStageMeendOverlays(stage);
 
-    const containerWidth = stage.getBoundingClientRect().width || PDF_STAGE_WIDTH_PX;
+    const containerWidth = stage.getBoundingClientRect().width || geo.stageWidthPx;
     const protectedAreas = getPdfProtectedAreas(stage);
 
     const canvas = await html2canvas(stage, {
@@ -216,10 +568,10 @@ export async function exportSheetToPdf(
       backgroundColor: '#ffffff',
       useCORS: true,
       logging: false,
-      windowWidth: PDF_STAGE_WIDTH_PX,
+      windowWidth: geo.stageWidthPx,
     });
 
-    const pageHeightPx = (CONTENT_HEIGHT_MM / CONTENT_WIDTH_MM) * containerWidth;
+    const pageHeightPx = (geo.contentHeightMm / geo.contentWidthMm) * containerWidth;
     const ranges = getPdfPageRanges(
       { width: canvas.width, height: canvas.height },
       containerWidth,
@@ -232,42 +584,95 @@ export async function exportSheetToPdf(
     }
 
     const pdf = new JsPdfCtor({
-      orientation: 'landscape',
+      orientation: geo.orientation,
       unit: 'mm',
-      format: 'a4',
+      format: geo.paperSize,
     });
 
     const pageWidthMm = pdf.internal.pageSize.getWidth();
     const pageHeightMm = pdf.internal.pageSize.getHeight();
+    const hasNonAscii = (s: string) => /[^\x20-\x7E]/.test(s);
+    const headerText = settings.showRunningHeader ? buildRunningHeaderText(doc) : '';
+    const footerLabel = settings.showFooter ? settings.footerText.trim() : '';
 
     ranges.forEach((range, index) => {
       if (index > 0) {
         pdf.addPage();
       }
-      const dataUrl = renderPdfSliceToDataUrl(canvas, range, 0.96);
+      const dataUrl = renderPdfSliceToDataUrl(canvas, range, settings.imageFormat, 0.94);
       const sliceHeightPx = Math.max(1, range.end - range.start);
-      const rawHeightMm = (sliceHeightPx / canvas.width) * CONTENT_WIDTH_MM;
-      const renderedHeightMm = Math.min(CONTENT_HEIGHT_MM, rawHeightMm);
+      const rawHeightMm = (sliceHeightPx / canvas.width) * geo.contentWidthMm;
+      const renderedHeightMm = Math.min(geo.contentHeightMm, rawHeightMm);
+      const contentTopMm = index > 0 ? geo.marginTopMm + geo.headerReserveMm : geo.marginTopMm;
+
+      // Running header on continuation pages (Page 2+)
+      if (index > 0 && settings.showRunningHeader && headerText) {
+        if (hasNonAscii(headerText)) {
+          const strip = renderHeaderFooterStrip(headerText, geo.contentWidthMm, 'left', '#6e1b28');
+          if (strip) {
+            pdf.addImage(
+              strip.dataUrl,
+              'PNG',
+              geo.marginLeftMm,
+              geo.marginTopMm,
+              geo.contentWidthMm,
+              Math.min(5.5, strip.heightMm),
+            );
+          }
+        } else {
+          pdf.setFontSize(8.5);
+          pdf.setTextColor(110, 27, 40);
+          pdf.text(headerText, geo.marginLeftMm, geo.marginTopMm + 4, { align: 'left' });
+        }
+      }
 
       pdf.addImage(
         dataUrl,
-        'JPEG',
-        MARGIN_LEFT_MM,
-        MARGIN_TOP_MM,
-        CONTENT_WIDTH_MM,
+        settings.imageFormat === 'jpeg' ? 'JPEG' : 'PNG',
+        geo.marginLeftMm,
+        contentTopMm,
+        geo.contentWidthMm,
         renderedHeightMm,
       );
 
-      // Footer stamped safely inside bottom margin (never collides with notation slice).
-      pdf.setFontSize(8.5);
-      pdf.setTextColor(102, 86, 75);
-      pdf.text('Swarlipi Studio', MARGIN_LEFT_MM, pageHeightMm - 6, { align: 'left' });
-      pdf.text(
-        `Page ${index + 1} of ${ranges.length}`,
-        pageWidthMm - MARGIN_RIGHT_MM,
-        pageHeightMm - 6,
-        { align: 'right' },
-      );
+      // Footer stamped safely inside bottom margin
+      const footerY = pageHeightMm - Math.max(5, geo.marginBottomMm - geo.footerReserveMm * 0.55);
+      if (footerLabel) {
+        if (hasNonAscii(footerLabel)) {
+          const strip = renderHeaderFooterStrip(
+            footerLabel,
+            geo.contentWidthMm * 0.65,
+            'left',
+            '#66564b',
+          );
+          if (strip) {
+            pdf.addImage(
+              strip.dataUrl,
+              'PNG',
+              geo.marginLeftMm,
+              footerY - 3.5,
+              geo.contentWidthMm * 0.65,
+              Math.min(4.8, strip.heightMm),
+            );
+          }
+        } else {
+          pdf.setFontSize(8.5);
+          pdf.setTextColor(102, 86, 75);
+          pdf.text(footerLabel, geo.marginLeftMm, footerY, { align: 'left' });
+        }
+      }
+      if (settings.showPageNumbers) {
+        pdf.setFontSize(8.5);
+        pdf.setTextColor(102, 86, 75);
+        pdf.text(
+          `Page ${index + 1} of ${ranges.length}`,
+          pageWidthMm - geo.marginRightMm,
+          footerY,
+          {
+            align: 'right',
+          },
+        );
+      }
     });
 
     const filename = `${sanitizeFilename(doc.meta.title)}.pdf`;
@@ -281,25 +686,27 @@ export async function exportSheetToPdf(
 export interface BuiltinPdfPluginOptions {
   onBeforeExport?: () => void;
   getSheetElement?: () => HTMLElement | null;
+  openModal?: (options: OpenModalOptions) => () => void;
   deps?: PdfExportDependencies;
 }
 
 export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): SwarlipiPlugin {
   return {
     id: 'builtin-pdf',
-    version: '2.0.0',
+    version: '2.1.0',
     description:
-      'Dual PDF export: vector @media print and lazy-loaded html2canvas-pro + jsPDF download',
+      'Dual PDF export with Page Setup modal (Portrait A4 default): vector @media print and lazy-loaded html2canvas-pro + jsPDF',
     activate(ctx: PluginContext) {
       let exporting = false;
       let exportBtnRef: HTMLButtonElement | null = null;
 
-      const handlePrint = () => {
+      const handlePrint = (override?: PdfExportSettings) => {
         options.onBeforeExport?.();
+        applyDynamicPrintPageStyle(override ?? loadPdfSettings());
         window.print();
       };
 
-      const handleExportPdf = async () => {
+      const runExportPdf = async (settings: PdfExportSettings) => {
         if (exporting) return;
         options.onBeforeExport?.();
 
@@ -318,7 +725,12 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
         ctx.toast('Generating PDF…', 'info');
 
         try {
-          const outcome = await exportSheetToPdf(ctx.store.getState(), sheet, options.deps);
+          const outcome = await exportSheetToPdf(
+            ctx.store.getState(),
+            sheet,
+            options.deps,
+            settings,
+          );
           if ('empty' in outcome && outcome.empty) {
             ctx.toast('Nothing to export — composition sheet is empty.', 'warning');
           } else if ('filename' in outcome) {
@@ -336,10 +748,196 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
         }
       };
 
+      const openPageSetupModal = () => {
+        if (!options.openModal) {
+          void runExportPdf(loadPdfSettings());
+          return;
+        }
+        const current = loadPdfSettings();
+
+        const paperSelect = el('select', {
+          id: 'pdfPaperSize',
+          children: [
+            el('option', { value: 'a4', text: 'A4 (210 × 297 mm)' }),
+            el('option', { value: 'letter', text: 'Letter (8.5 × 11 in)' }),
+            el('option', { value: 'legal', text: 'Legal (8.5 × 14 in)' }),
+          ],
+        }) as HTMLSelectElement;
+        paperSelect.value = current.paperSize;
+
+        const orientSelect = el('select', {
+          id: 'pdfOrientation',
+          children: [
+            el('option', { value: 'portrait', text: 'Portrait (Recommended)' }),
+            el('option', { value: 'landscape', text: 'Landscape' }),
+          ],
+        }) as HTMLSelectElement;
+        orientSelect.value = current.orientation;
+
+        const marginSelect = el('select', {
+          id: 'pdfMargins',
+          children: [
+            el('option', { value: 'compact', text: 'Compact (8 mm)' }),
+            el('option', { value: 'standard', text: 'Standard (12 mm)' }),
+            el('option', { value: 'wide', text: 'Wide (18 mm)' }),
+          ],
+        }) as HTMLSelectElement;
+        marginSelect.value = current.margins;
+
+        const beatsSelect = el('select', {
+          id: 'pdfBeatsLayout',
+          children: [
+            el('option', { value: 'auto', text: 'Auto (Split 8+8 on Portrait)' }),
+            el('option', { value: 'editor', text: 'Keep Editor Layout' }),
+            el('option', { value: 'full', text: 'Full Row (All beats)' }),
+          ],
+        }) as HTMLSelectElement;
+        beatsSelect.value = current.beatsLayout;
+
+        const scaleSelect = el('select', {
+          id: 'pdfFontScale',
+          children: [
+            el('option', { value: '90', text: '90% (More rows/page)' }),
+            el('option', { value: '100', text: '100% (Default)' }),
+            el('option', { value: '110', text: '110% (Larger notes)' }),
+          ],
+        }) as HTMLSelectElement;
+        scaleSelect.value = String(current.fontScale);
+
+        const formatSelect = el('select', {
+          id: 'pdfImageFormat',
+          children: [
+            el('option', { value: 'png', text: 'Sharp (PNG — lossless)' }),
+            el('option', { value: 'jpeg', text: 'Smaller File (JPEG)' }),
+          ],
+        }) as HTMLSelectElement;
+        formatSelect.value = current.imageFormat;
+
+        const footerInput = el('input', {
+          id: 'pdfFooterText',
+          type: 'text',
+          value: current.footerText,
+          attrs: { maxlength: '80', placeholder: 'Swarlipi Studio' },
+        }) as HTMLInputElement;
+
+        const makeCheck = (id: string, label: string, checked: boolean) => {
+          const input = el('input', { id, type: 'checkbox' }) as HTMLInputElement;
+          input.checked = checked;
+          return {
+            input,
+            node: el('label', {
+              className: 'pdf-setup-check',
+              attrs: { for: id },
+              children: [input, el('span', { text: label })],
+            }),
+          };
+        };
+
+        const chkDetails = makeCheck('pdfShowDetails', 'Raga & Taal Details', current.showDetails);
+        const chkTheka = makeCheck('pdfShowTheka', 'Theka Row', current.showTheka);
+        const chkLegend = makeCheck('pdfShowLegend', 'Notation Legend', current.showLegend);
+        const chkHeader = makeCheck(
+          'pdfShowRunningHeader',
+          'Header on Page 2+',
+          current.showRunningHeader,
+        );
+        const chkPageNums = makeCheck(
+          'pdfShowPageNumbers',
+          'Page Numbers (X of Y)',
+          current.showPageNumbers,
+        );
+        const chkFooter = makeCheck('pdfShowFooter', 'Show Footer Text', current.showFooter);
+
+        const readSettings = (): PdfExportSettings => ({
+          paperSize: isValidPaperSize(paperSelect.value) ? paperSelect.value : 'a4',
+          orientation: isValidOrientation(orientSelect.value) ? orientSelect.value : 'portrait',
+          margins: isValidMargins(marginSelect.value) ? marginSelect.value : 'standard',
+          beatsLayout: isValidBeatsLayout(beatsSelect.value) ? beatsSelect.value : 'auto',
+          fontScale: isValidFontScale(Number(scaleSelect.value))
+            ? (Number(scaleSelect.value) as PdfFontScale)
+            : 100,
+          imageFormat: isValidImageFormat(formatSelect.value) ? formatSelect.value : 'png',
+          showDetails: chkDetails.input.checked,
+          showTheka: chkTheka.input.checked,
+          showLegend: chkLegend.input.checked,
+          showRunningHeader: chkHeader.input.checked,
+          showPageNumbers: chkPageNums.input.checked,
+          showFooter: chkFooter.input.checked,
+          footerText: footerInput.value.slice(0, 80),
+        });
+
+        const makeField = (labelText: string, control: HTMLElement, full = false) =>
+          el('div', {
+            className: full ? 'pdf-setup-field pdf-setup-field-full' : 'pdf-setup-field',
+            children: [el('label', { attrs: { for: control.id }, text: labelText }), control],
+          });
+
+        const form = el('div', {
+          className: 'pdf-setup-form',
+          children: [
+            el('div', {
+              className: 'pdf-setup-grid',
+              children: [
+                makeField('Paper Size', paperSelect),
+                makeField('Orientation', orientSelect),
+                makeField('Margins', marginSelect),
+                makeField('Beats per Row (12+)', beatsSelect),
+                makeField('Text Scale', scaleSelect),
+                makeField('Quality', formatSelect),
+                makeField('Footer Text', footerInput, true),
+              ],
+            }),
+            el('div', {
+              className: 'pdf-setup-checks',
+              children: [
+                chkDetails.node,
+                chkTheka.node,
+                chkLegend.node,
+                chkHeader.node,
+                chkPageNums.node,
+                chkFooter.node,
+              ],
+            }),
+            el('p', {
+              className: 'pdf-setup-hint',
+              text: 'Tip: "Print / Vector PDF" creates infinitely crisp selectable text via your browser print dialog.',
+            }),
+          ],
+        });
+
+        options.openModal({
+          id: 'pdfPageSetupModal',
+          title: 'PDF & Page Setup',
+          body: form,
+          initialFocus: paperSelect,
+          actions: [
+            { label: 'Cancel', variant: 'ghost' },
+            {
+              label: 'Print / Vector PDF',
+              variant: 'secondary',
+              onClick: () => {
+                const next = readSettings();
+                savePdfSettings(next);
+                handlePrint(next);
+              },
+            },
+            {
+              label: 'Download PDF',
+              variant: 'primary',
+              onClick: () => {
+                const next = readSettings();
+                savePdfSettings(next);
+                void runExportPdf(next);
+              },
+            },
+          ],
+        });
+      };
+
       const unregPdfExporter = ctx.exporters.register({
         id: 'pdf-client',
         label: 'PDF Document (.pdf)',
-        description: 'Client-side A4 landscape PDF via lazy-loaded html2canvas-pro + jsPDF',
+        description: 'Client-side A4 Portrait PDF via lazy-loaded html2canvas-pro + jsPDF',
         mimeType: 'application/pdf',
         extension: 'pdf',
         export: async (doc) => {
@@ -348,7 +946,7 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
           if (!sheet) {
             throw new Error('Notation sheet element not found.');
           }
-          return exportSheetToPdf(doc, sheet, options.deps);
+          return exportSheetToPdf(doc, sheet, options.deps, loadPdfSettings());
         },
       });
 
@@ -361,7 +959,7 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
 
       const unregPrintCmd = ctx.commands.register({
         id: 'pdf.print',
-        label: 'Print notation (vector A4 landscape)',
+        label: 'Print notation (vector)',
         keybinding: 'Mod+P',
         category: 'Export',
         execute: () => handlePrint(),
@@ -369,11 +967,9 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
 
       const unregExportCmd = ctx.commands.register({
         id: 'pdf.export',
-        label: 'Export notation as PDF',
+        label: 'Export notation as PDF (Page Setup)',
         category: 'Export',
-        execute: () => {
-          void handleExportPdf();
-        },
+        execute: () => openPageSetupModal(),
       });
 
       const unregToolbar = ctx.ui.toolbar.register({
@@ -421,7 +1017,7 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
             id: 'btnExportPdf',
             type: 'button',
             className: 'btn btn-header-accent',
-            title: 'Download landscape A4 PDF',
+            title: 'PDF & Page Setup (default: Portrait A4)',
             attrs: { 'aria-label': 'Export PDF' },
             children: [
               svg(
@@ -446,9 +1042,7 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
               'Export PDF',
             ],
             on: {
-              click: () => {
-                void handleExportPdf();
-              },
+              click: () => openPageSetupModal(),
             },
           });
           exportBtnRef = exportBtn;

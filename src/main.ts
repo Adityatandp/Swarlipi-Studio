@@ -324,6 +324,7 @@ export function createStudioApp(
     createBuiltinPdfPlugin({
       onBeforeExport: () => cellController.commitDirtyCell(),
       getSheetElement: () => sheetPaper,
+      openModal: (opts) => modalManager.open(opts),
     }),
   );
   plugins.activate('builtin-pdf', ctx);
