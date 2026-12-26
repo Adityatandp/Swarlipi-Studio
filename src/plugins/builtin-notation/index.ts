@@ -174,6 +174,12 @@ export function createBuiltinNotationPlugin(options: BuiltinNotationOptions): Sw
             options.getCellController()?.applyWrap('meend', ctx.store.getState().script),
         },
         {
+          id: 'notation.group-cross-beat',
+          label: 'Toggle Cross-Beat Group',
+          category: 'Notation',
+          execute: () => options.getCellController()?.toggleCrossBeatGroup(),
+        },
+        {
           id: 'notation.meend-cross-beat',
           label: 'Toggle Cross-Beat Meend',
           category: 'Notation',

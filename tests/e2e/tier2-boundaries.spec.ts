@@ -336,27 +336,40 @@ test.describe('Tier 2 — Boundaries, Security & Bug Regressions', () => {
     monitor.assertClean();
   });
 
-  test('guards lyric cells from Kan/Group/Meend markup and prevents pending modifier leak', async ({
+  test('allows Group/Meend on lyrics without placeholders while guarding Kan and modifier leaks', async ({
     page,
   }) => {
     const monitor = attachErrorMonitor(page);
     const app = await openApp(page);
+
+    // Empty cell Group/Meend must NOT pre-fill fake "ग म" / "ग रे" swaras
+    const emptySwara = app.swaraCell(0, 0, 1);
+    await focusCell(emptySwara);
+    await app.groupButton.click();
+    await app.meendButton.click();
+    await expect(emptySwara).toHaveText('');
+
+    const emptyLyric = app.lyricCell(0, 0, 2);
+    await focusCell(emptyLyric);
+    await app.groupButton.click();
+    await app.meendButton.click();
+    await expect(emptyLyric).toHaveText('');
 
     const lyric1 = app.lyricCell(0, 0, 1);
     await focusCell(lyric1);
     await page.keyboard.type('मोरे');
     await selectAllInCell(page, lyric1);
 
-    // Attempt modifier + ornaments inside lyric cell
+    // Modifiers & Kan remain swara-only; Group & Meend work on lyrics!
     await app.komalButton.click();
     await app.groupButton.click();
+    await selectAllInCell(page, lyric1);
     await app.meendButton.click();
     await pickKanNote(page, app, 'सा');
 
-    // No notation spans injected into lyric cell
-    await expect(lyric1.locator('.swara-note, .swara-kan, .swara-group, .swara-meend')).toHaveCount(
-      0,
-    );
+    await expect(lyric1.locator('.swara-note, .swara-kan')).toHaveCount(0);
+    await expect(lyric1.locator('.swara-group')).toHaveCount(1);
+    await expect(lyric1.locator('.swara-meend')).toHaveCount(1);
     await expect(lyric1).toContainText('मोरे');
 
     // Pending modifier must NOT leak into the next swara cell

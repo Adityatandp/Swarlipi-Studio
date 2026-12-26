@@ -73,9 +73,16 @@ export interface CrossBeatMeend {
   endBeat: number;
 }
 
+export interface LyricInlineSpan {
+  kind: 'group' | 'meend';
+  start: number;
+  end: number;
+}
+
 export interface BeatCell {
   swaras: SwaraInline[];
   lyric: string;
+  lyricSpans?: LyricInlineSpan[];
   annotations?: Record<string, unknown>;
 }
 
@@ -83,6 +90,9 @@ export interface AvartanNode {
   id: string;
   beats: BeatCell[];
   meendSpans?: CrossBeatMeend[];
+  groupSpans?: CrossBeatMeend[];
+  lyricMeendSpans?: CrossBeatMeend[];
+  lyricGroupSpans?: CrossBeatMeend[];
 }
 
 export interface FreeformLine {

@@ -102,19 +102,25 @@ export class KeypadDock {
     const groupBtn = this.makeActionButton(
       'btnGroup',
       'Group',
-      'Matra Group (Ardhachandra crescent below)',
+      'Group (bottom crescent arc on selected notes or lyrics)',
       () => this.cellController.applyWrap('group', this.getScript()),
     );
     const meendBtn = this.makeActionButton(
       'btnMeend',
       'Meend',
-      'Meend (glide arc above notes)',
+      'Meend (top glide arc on selected notes or lyrics)',
       () => this.cellController.applyWrap('meend', this.getScript()),
+    );
+    const crossGroupBtn = this.makeActionButton(
+      'btnCrossGroup',
+      'X-Group',
+      'Cross-beat Group arc on swaras or lyrics (select start beat, then end beat)',
+      () => this.cellController.toggleCrossBeatGroup(),
     );
     const crossMeendBtn = this.makeActionButton(
       'btnCrossMeend',
       'X-Meend',
-      'Cross-beat Meend arc (select start beat, then end beat)',
+      'Cross-beat Meend arc on swaras or lyrics (select start beat, then end beat)',
       () => this.cellController.toggleCrossBeatMeend(),
     );
     const khatkaBtn = this.makeActionButton('btnKhatka', '( )', 'Khatka ornament parentheses', () =>
@@ -144,6 +150,7 @@ export class KeypadDock {
       children: [
         groupBtn,
         meendBtn,
+        crossGroupBtn,
         crossMeendBtn,
         this.kanToggleBtn,
         khatkaBtn,

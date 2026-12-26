@@ -120,14 +120,17 @@ export function buildPdfExportStage(sourceSheet: HTMLElement): HTMLElement {
  * PDF stage geometry so arcs match cell centers accurately even when exported from a phone.
  */
 function reflowStageMeendOverlays(sourceSheet: HTMLElement, stage: HTMLElement): void {
-  const sourceWrappers = sourceSheet.querySelectorAll<HTMLElement>(
-    '.avartan-wrapper[data-meend-spans]',
-  );
-  const stageWrappers = stage.querySelectorAll<HTMLElement>('.avartan-wrapper[data-meend-spans]');
+  const selector = '.avartan-wrapper[data-overlay-spans], .avartan-wrapper[data-meend-spans]';
+  const sourceWrappers = sourceSheet.querySelectorAll<HTMLElement>(selector);
+  const stageWrappers = stage.querySelectorAll<HTMLElement>(selector);
 
   stageWrappers.forEach((wrapper, index) => {
     const overlay = wrapper.querySelector<SVGSVGElement>(':scope > .meend-overlay');
-    const raw = sourceWrappers[index]?.dataset['meendSpans'] ?? wrapper.dataset['meendSpans'];
+    const raw =
+      sourceWrappers[index]?.dataset['overlaySpans'] ??
+      sourceWrappers[index]?.dataset['meendSpans'] ??
+      wrapper.dataset['overlaySpans'] ??
+      wrapper.dataset['meendSpans'];
     if (!overlay || !raw) return;
     try {
       const spans = JSON.parse(raw) as Parameters<typeof drawMeendPaths>[2];

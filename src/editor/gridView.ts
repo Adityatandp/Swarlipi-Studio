@@ -19,7 +19,13 @@ import { clearNode, el } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { renderAstToContainer } from './astRenderer';
 import type { CellController } from './cellController';
-import { observeMeendOverlays, renderMeendOverlay } from './meendOverlay';
+import { renderLyricToContainer } from './lyricInline';
+import {
+  hasAnyOverlaySpans,
+  observeMeendOverlays,
+  renderMeendOverlay,
+  type AvartanOverlaySpans,
+} from './meendOverlay';
 
 export interface SectionPreset {
   readonly id: string;
@@ -461,6 +467,18 @@ export class GridView {
     const content = el('div', { className: 'line-row-content avartan-block pdf-protect' });
     const shouldSplit = split16 && taal.beats >= 12;
 
+    const clipSpans = (spans: AvartanNode['meendSpans'], halfStart: number, halfEnd: number) =>
+      spans
+        ? spans
+            .filter((s) => s.endBeat >= halfStart && s.startBeat < halfEnd)
+            .map((s) => ({
+              ...s,
+              startBeat: Math.max(s.startBeat, halfStart) - halfStart,
+              endBeat: Math.min(s.endBeat, halfEnd - 1) - halfStart,
+            }))
+            .filter((s) => s.endBeat > s.startBeat)
+        : undefined;
+
     if (shouldSplit) {
       const splitWrap = el('div', { className: 'avartan-split' });
       const firstHalfCount = Math.ceil(taal.beats / 2);
@@ -475,19 +493,15 @@ export class GridView {
           taal,
           showTheka,
         );
-        if (av.meendSpans && av.meendSpans.length > 0) {
-          const clippedSpans = av.meendSpans
-            .filter((s) => s.endBeat >= halfStart && s.startBeat < halfEnd)
-            .map((s) => ({
-              ...s,
-              startBeat: Math.max(s.startBeat, halfStart) - halfStart,
-              endBeat: Math.min(s.endBeat, halfEnd - 1) - halfStart,
-            }))
-            .filter((s) => s.endBeat > s.startBeat);
-          if (clippedSpans.length > 0) {
-            wrapper.dataset['meendSpans'] = JSON.stringify(clippedSpans);
-            renderMeendOverlay(wrapper, clippedSpans);
-          }
+        const overlaySpans: AvartanOverlaySpans = {
+          meendSpans: clipSpans(av.meendSpans, halfStart, halfEnd),
+          groupSpans: clipSpans(av.groupSpans, halfStart, halfEnd),
+          lyricMeendSpans: clipSpans(av.lyricMeendSpans, halfStart, halfEnd),
+          lyricGroupSpans: clipSpans(av.lyricGroupSpans, halfStart, halfEnd),
+        };
+        if (hasAnyOverlaySpans(overlaySpans)) {
+          wrapper.dataset['overlaySpans'] = JSON.stringify(overlaySpans);
+          renderMeendOverlay(wrapper, overlaySpans);
         }
         return wrapper;
       };
@@ -497,9 +511,15 @@ export class GridView {
     } else {
       const scroll = el('div', { className: 'avartan-scroll' });
       const wrapper = this.buildGridChunk(section, av, avIdx, 0, taal.beats, doc, taal, showTheka);
-      if (av.meendSpans && av.meendSpans.length > 0) {
-        wrapper.dataset['meendSpans'] = JSON.stringify(av.meendSpans);
-        renderMeendOverlay(wrapper, av.meendSpans);
+      const overlaySpans: AvartanOverlaySpans = {
+        meendSpans: av.meendSpans,
+        groupSpans: av.groupSpans,
+        lyricMeendSpans: av.lyricMeendSpans,
+        lyricGroupSpans: av.lyricGroupSpans,
+      };
+      if (hasAnyOverlaySpans(overlaySpans)) {
+        wrapper.dataset['overlaySpans'] = JSON.stringify(overlaySpans);
+        renderMeendOverlay(wrapper, overlaySpans);
       }
       scroll.appendChild(wrapper);
       content.appendChild(scroll);
@@ -592,8 +612,8 @@ export class GridView {
           'data-beat-index': String(b),
           'data-field': 'lyric',
         },
-        text: beat.lyric,
       });
+      renderLyricToContainer(lyricEl, beat.lyric, beat.lyricSpans);
       this.cellController.bindCell(lyricEl, {
         sectionId: section.id,
         rowId: av.id,
@@ -756,6 +776,21 @@ export class GridView {
           copy.id = createId('av');
           if (copy.meendSpans) {
             copy.meendSpans = copy.meendSpans.map((m) => ({ ...m, id: createId('meend') }));
+          }
+          if (copy.groupSpans) {
+            copy.groupSpans = copy.groupSpans.map((g) => ({ ...g, id: createId('group') }));
+          }
+          if (copy.lyricMeendSpans) {
+            copy.lyricMeendSpans = copy.lyricMeendSpans.map((m) => ({
+              ...m,
+              id: createId('meend'),
+            }));
+          }
+          if (copy.lyricGroupSpans) {
+            copy.lyricGroupSpans = copy.lyricGroupSpans.map((g) => ({
+              ...g,
+              id: createId('group'),
+            }));
           }
           sec.avartans.splice(idx + 1, 0, copy);
         }

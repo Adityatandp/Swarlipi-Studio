@@ -308,16 +308,20 @@ describe('Swarlipi Studio M3 — AST-Backed Editor, Modifiers, Accessibility & S
     expect(postKan?.getAttribute('data-kan-pos')).toBe('post');
     expect(beat1.textContent).toBe('सानि');
 
-    // Group, Meend, Khatka, Andolan, Gamak
+    // Group, Meend, Khatka, Andolan, Gamak (Group/Meend require real content — no pre-filled placeholders)
     const beat2 = getBeatSwara(2);
     beat2.focus();
+    clickButton('button[data-swara="ग"]');
+    clickButton('button[data-swara="म"]');
     clickButton('#btnGroup');
-    expect(beat2.querySelector('.swara-group')).not.toBeNull();
+    expect(beat2.querySelector('.swara-group')?.textContent).toBe('गम');
 
     const beat3 = getBeatSwara(3);
     beat3.focus();
+    clickButton('button[data-swara="ग"]');
+    clickButton('button[data-swara="रे"]');
     clickButton('#btnMeend');
-    expect(beat3.querySelector('.swara-meend')).not.toBeNull();
+    expect(beat3.querySelector('.swara-meend')?.textContent).toBe('गरे');
 
     const beat4 = getBeatSwara(4);
     beat4.focus();
@@ -358,12 +362,21 @@ describe('Swarlipi Studio M3 — AST-Backed Editor, Modifiers, Accessibility & S
 
     clickButton('#btnMod_komal');
     clickButton('#btnGroup');
+    selectNodeText(lyric0);
     clickButton('#btnMeend');
     clickButton('#btnKan');
     clickButton('button[data-kan-swara="प"]');
 
-    expect(lyric0.querySelector('span')).toBeNull();
+    expect(lyric0.querySelector('.swara-note, .swara-kan')).toBeNull();
+    expect(lyric0.querySelector('.swara-group')).not.toBeNull();
+    expect(lyric0.querySelector('.swara-meend')).not.toBeNull();
     expect(lyric0.textContent).toBe('शब्द');
+    const savedBeat0 = app.store.getState().sections[0]!.avartans[0]!.beats[0]!;
+    expect(savedBeat0.lyric).toBe('शब्द');
+    expect(savedBeat0.lyricSpans).toEqual([
+      { kind: 'group', start: 0, end: 4 },
+      { kind: 'meend', start: 0, end: 4 },
+    ]);
     expect(document.querySelector('#btnMod_komal')?.getAttribute('aria-pressed')).toBe('false');
     expect(app.selection.hasPending()).toBe(false);
 
@@ -373,6 +386,27 @@ describe('Swarlipi Studio M3 — AST-Backed Editor, Modifiers, Accessibility & S
     collapseAtEnd(beat0);
     dispatchBeforeInput(beat0, 'स');
     expect(beat0.querySelector('.swara-note')).toBeNull();
+
+    // Empty cell Group/Meend must NEVER pre-fill "ग म" / "ग रे"
+    const emptyBeat = getBeatSwara(2);
+    emptyBeat.focus();
+    clickButton('#btnGroup');
+    clickButton('#btnMeend');
+    expect(emptyBeat.textContent).toBe('');
+
+    // Multi-beat X-Group & X-Meend on both swaras and lyrics stack cleanly
+    getBeatSwara(0).focus();
+    clickButton('#btnCrossGroup');
+    getBeatSwara(3).focus();
+    clickButton('#btnCrossGroup');
+    getBeatSwara(1).focus();
+    clickButton('#btnCrossGroup');
+    getBeatSwara(3).focus();
+    clickButton('#btnCrossGroup');
+    const av = app.store.getState().sections[0]!.avartans[0]!;
+    expect(av.groupSpans).toHaveLength(2);
+    expect(document.querySelectorAll('.group-arc')).toHaveLength(2);
+    expect(document.querySelectorAll('.group-arc[data-span-lane="1"]')).toHaveLength(1);
   });
 
   it('sanitizes pasted HTML to plain text and blocks Enter from creating <br>/<div>', () => {

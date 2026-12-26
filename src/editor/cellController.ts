@@ -9,6 +9,7 @@ import {
   type AvartanNode,
   type CrossBeatMeend,
   type DocumentStore,
+  type LyricInlineSpan,
   type OctaveOffset,
   type OrnamentId,
   type ScriptMode,
@@ -19,6 +20,7 @@ import {
 } from '../core';
 import { createNoteElement, renderAstFragment, renderAstToContainer } from './astRenderer';
 import { domToAst, sanitizeLyricText } from './domToAst';
+import { parseLyricDom, renderLyricToContainer } from './lyricInline';
 import type { ActiveCellDescriptor, EditorSelectionService, PendingModifiers } from './selection';
 
 export interface CellControllerDeps {
@@ -79,7 +81,18 @@ export class CellController {
   private readonly getRoot: () => HTMLElement | null;
 
   private dirtyCell: ActiveCellDescriptor | null = null;
-  private pendingMeendStart: { sectionId: string; rowId: string; beatIndex: number } | null = null;
+  private pendingMeendStart: {
+    sectionId: string;
+    rowId: string;
+    beatIndex: number;
+    field: 'swaras' | 'lyric';
+  } | null = null;
+  private pendingGroupStart: {
+    sectionId: string;
+    rowId: string;
+    beatIndex: number;
+    field: 'swaras' | 'lyric';
+  } | null = null;
 
   constructor(deps: CellControllerDeps) {
     this.store = deps.store;
@@ -188,6 +201,24 @@ export class CellController {
     }
 
     if (desc.field === 'lyric') {
+      if (desc.mode === 'metered') {
+        const parsed = parseLyricDom(desc.el);
+        const sanitized = sanitizeLyricText(parsed.lyric);
+        const nextSpans =
+          parsed.lyricSpans && sanitized.length === parsed.lyric.length
+            ? parsed.lyricSpans
+            : undefined;
+        this.store.dispatch(
+          (doc) =>
+            this.updateCellInDoc(doc, desc, (cell) => ({
+              ...cell,
+              lyric: sanitized,
+              lyricSpans: nextSpans,
+            })),
+          { history, reason: history === 'push' ? 'cell:commit' : 'cell:input' },
+        );
+        return;
+      }
       const sanitized = sanitizeLyricText(desc.el.textContent ?? '');
       this.store.dispatch(
         (doc) => this.updateCellInDoc(doc, desc, (cell) => ({ ...cell, lyric: sanitized })),
@@ -206,9 +237,10 @@ export class CellController {
   private updateCellInDoc(
     doc: SwarlipiDocument,
     desc: ActiveCellDescriptor,
-    updater: (cell: { swaras: SwaraInline[]; lyric: string }) => {
+    updater: (cell: { swaras: SwaraInline[]; lyric: string; lyricSpans?: LyricInlineSpan[] }) => {
       swaras: SwaraInline[];
       lyric: string;
+      lyricSpans?: LyricInlineSpan[];
     },
   ): SwarlipiDocument {
     const section = doc.sections.find((s) => s.id === desc.sectionId);
@@ -233,15 +265,25 @@ export class CellController {
     const av = section.avartans.find((a) => a.id === desc.rowId);
     const beat = av?.beats[desc.beatIndex];
     if (!beat) return doc;
-    const updated = updater({ swaras: beat.swaras, lyric: beat.lyric });
+    const updated = updater({
+      swaras: beat.swaras,
+      lyric: beat.lyric,
+      lyricSpans: beat.lyricSpans,
+    });
     if (
       updated.lyric === beat.lyric &&
+      JSON.stringify(updated.lyricSpans ?? null) === JSON.stringify(beat.lyricSpans ?? null) &&
       JSON.stringify(updated.swaras) === JSON.stringify(beat.swaras)
     ) {
       return doc;
     }
     beat.swaras = updated.swaras;
     beat.lyric = updated.lyric;
+    if (updated.lyricSpans && updated.lyricSpans.length > 0) {
+      beat.lyricSpans = updated.lyricSpans;
+    } else {
+      delete beat.lyricSpans;
+    }
     doc.meta.updatedAt = new Date().toISOString();
     return doc;
   }
@@ -797,20 +839,43 @@ export class CellController {
   }
 
   /**
-   * Wrap selection (or insert authentic placeholder) in `group`, `meend`, or ornament span.
-   * Strictly verifies swara field and full range containment (fixes Bug #5).
+   * Wrap selection (or existing cell content) in `group`, `meend`, or ornament span.
+   * - `group` and `meend` work on BOTH swara and lyric cells (supports multiple/nested wraps).
+   * - Never inserts pre-filled placeholder swaras (`ग म` / `ग रे`) into empty cells.
+   * - Ornaments (`khatka`, `murki`, `andolan`, `gamak`) remain swara-only.
    */
   applyWrap(kind: 'group' | 'meend' | OrnamentId, script: ScriptMode): boolean {
-    const desc = this.requireActiveSwara();
-    if (!desc) return false;
+    const isGroupOrMeend = kind === 'group' || kind === 'meend';
+    let desc: ActiveCellDescriptor | null;
 
-    const range = this.selection.restoreSwaraSelection();
+    if (isGroupOrMeend) {
+      const active = this.selection.getActiveDescriptor();
+      if (!active || !active.el.isConnected) {
+        this.toast('Select a swara or lyric cell first.', 'warning');
+        return false;
+      }
+      desc = active;
+    } else {
+      desc = this.requireActiveSwara();
+      if (!desc) return false;
+    }
+
+    const range =
+      desc.field === 'swaras'
+        ? this.selection.restoreSwaraSelection()
+        : this.selection.getContainedRange(desc.el);
+
     const wrapper = document.createElement('span');
-
     if (kind === 'group') {
       wrapper.className = 'swara-group';
+      if (desc.field === 'lyric') {
+        wrapper.dataset['lyricSpan'] = 'group';
+      }
     } else if (kind === 'meend') {
       wrapper.className = 'swara-meend';
+      if (desc.field === 'lyric') {
+        wrapper.dataset['lyricSpan'] = 'meend';
+      }
     } else {
       wrapper.className = 'swara-ornament';
       wrapper.dataset['ornament'] = kind;
@@ -821,8 +886,22 @@ export class CellController {
       wrapper.appendChild(content);
       range.insertNode(wrapper);
       this.selection.placeCaretAfter(wrapper);
+    } else if (isGroupOrMeend) {
+      // Never pre-fill fake "ग म" / "ग रे" swaras! Wrap existing cell content if present.
+      const hasContent = (desc.el.textContent ?? '').trim().length > 0;
+      if (!hasContent) {
+        const label = kind === 'group' ? 'Group' : 'Meend';
+        const target = desc.field === 'lyric' ? 'lyrics' : 'notes';
+        this.toast(`Type or select ${target} first, then apply ${label}.`, 'info');
+        return false;
+      }
+      while (desc.el.firstChild) {
+        wrapper.appendChild(desc.el.firstChild);
+      }
+      desc.el.appendChild(wrapper);
+      this.selection.placeCaretAfter(wrapper);
     } else {
-      const placeholder = this.getWrapPlaceholder(kind, script);
+      const placeholder = this.getOrnamentPlaceholder(kind, script);
       wrapper.appendChild(document.createTextNode(placeholder));
       if (range) {
         range.insertNode(wrapper);
@@ -833,47 +912,106 @@ export class CellController {
     }
 
     this.selection.clearSavedRange();
+    if (desc.field === 'lyric') {
+      const parsed = parseLyricDom(desc.el);
+      const sanitized = sanitizeLyricText(parsed.lyric);
+      if (desc.mode === 'metered') {
+        renderLyricToContainer(desc.el, sanitized, parsed.lyricSpans);
+      }
+      this.store.dispatch(
+        (doc) =>
+          this.updateCellInDoc(doc, desc, (cell) => ({
+            ...cell,
+            lyric: sanitized,
+            lyricSpans: parsed.lyricSpans,
+          })),
+        { history: 'push', reason: 'cell:modify' },
+      );
+      return true;
+    }
+
     this.normalizeAndCommitCell(desc);
     return true;
   }
 
-  /** Two-click workflow to add/remove cross-beat SVG Meend arcs across an avartan. */
+  /** Two-click workflow to add/remove cross-beat Meend arcs on swaras or lyrics. */
   toggleCrossBeatMeend(): boolean {
-    const desc = this.requireActiveSwara();
-    if (!desc || desc.mode !== 'metered') {
-      if (desc?.mode === 'freeform') {
-        this.toast('Cross-beat Meend applies to metered taal beats. Use Meend wrap here.', 'info');
-      }
+    return this.toggleCrossBeatSpan('meend');
+  }
+
+  /** Two-click workflow to add/remove cross-beat Group arcs on swaras or lyrics. */
+  toggleCrossBeatGroup(): boolean {
+    return this.toggleCrossBeatSpan('group');
+  }
+
+  private toggleCrossBeatSpan(kind: 'meend' | 'group'): boolean {
+    const desc = this.selection.getActiveDescriptor();
+    if (!desc || !desc.el.isConnected) {
+      this.toast('Select a swara or lyric beat cell first.', 'warning');
+      return false;
+    }
+    const label = kind === 'group' ? 'Group' : 'Meend';
+    if (desc.mode !== 'metered') {
+      this.toast(
+        `Cross-beat ${label} applies to metered taal beats. Use ${label} wrap here.`,
+        'info',
+      );
       return false;
     }
 
-    if (!this.pendingMeendStart) {
-      this.pendingMeendStart = {
+    const pending = kind === 'group' ? this.pendingGroupStart : this.pendingMeendStart;
+    if (!pending) {
+      const startRef = {
         sectionId: desc.sectionId,
         rowId: desc.rowId,
         beatIndex: desc.beatIndex,
+        field: desc.field,
       };
+      if (kind === 'group') {
+        this.pendingGroupStart = startRef;
+      } else {
+        this.pendingMeendStart = startRef;
+      }
+      const rowKind = desc.field === 'lyric' ? 'lyric' : 'swara';
       this.toast(
-        `Meend start marked at beat ${desc.beatIndex + 1}. Select another beat and click Cross-Beat Meend again.`,
+        `${label} start marked at ${rowKind} beat ${desc.beatIndex + 1}. Select another beat and click X-${label} again.`,
         'info',
       );
       return true;
     }
 
-    const start = this.pendingMeendStart;
-    this.pendingMeendStart = null;
+    if (kind === 'group') {
+      this.pendingGroupStart = null;
+    } else {
+      this.pendingMeendStart = null;
+    }
 
-    if (start.sectionId !== desc.sectionId || start.rowId !== desc.rowId) {
-      this.toast('Cross-beat Meend must start and end in the same line.', 'warning');
+    if (
+      pending.sectionId !== desc.sectionId ||
+      pending.rowId !== desc.rowId ||
+      pending.field !== desc.field
+    ) {
+      this.toast(
+        `Cross-beat ${label} must start and end in the same ${pending.field === 'lyric' ? 'lyric' : 'swara'} row.`,
+        'warning',
+      );
       return false;
     }
-    if (start.beatIndex === desc.beatIndex) {
-      this.toast('Cancelled cross-beat Meend selection.', 'info');
+    if (pending.beatIndex === desc.beatIndex) {
+      this.toast(`Cancelled cross-beat ${label} selection.`, 'info');
       return true;
     }
 
-    const startBeat = Math.min(start.beatIndex, desc.beatIndex);
-    const endBeat = Math.max(start.beatIndex, desc.beatIndex);
+    const startBeat = Math.min(pending.beatIndex, desc.beatIndex);
+    const endBeat = Math.max(pending.beatIndex, desc.beatIndex);
+    const spanKey =
+      desc.field === 'lyric'
+        ? kind === 'group'
+          ? 'lyricGroupSpans'
+          : 'lyricMeendSpans'
+        : kind === 'group'
+          ? 'groupSpans'
+          : 'meendSpans';
 
     let removed = false;
     this.store.dispatch(
@@ -881,31 +1019,32 @@ export class CellController {
         const sec = doc.sections.find((s) => s.id === desc.sectionId);
         const av: AvartanNode | undefined = sec?.avartans.find((a) => a.id === desc.rowId);
         if (!av) return doc;
-        const existing = av.meendSpans ?? [];
+        const existing = [...(av[spanKey] ?? [])];
         const matchIdx = existing.findIndex(
           (span) => span.startBeat === startBeat && span.endBeat === endBeat,
         );
         if (matchIdx >= 0) {
           existing.splice(matchIdx, 1);
-          av.meendSpans = existing.length > 0 ? existing : undefined;
+          av[spanKey] = existing.length > 0 ? existing : undefined;
           removed = true;
         } else {
           const nextSpan: CrossBeatMeend = {
-            id: createId('meend'),
+            id: createId(kind),
             startBeat,
             endBeat,
           };
-          av.meendSpans = [...existing, nextSpan];
+          av[spanKey] = [...existing, nextSpan];
         }
         return doc;
       },
-      { history: 'push', reason: 'meend:cross-beat' },
+      { history: 'push', reason: kind === 'group' ? 'group:cross-beat' : 'meend:cross-beat' },
     );
 
+    const rowWord = desc.field === 'lyric' ? 'lyric ' : '';
     this.toast(
       removed
-        ? `Removed cross-beat Meend (${startBeat + 1}–${endBeat + 1}).`
-        : `Added cross-beat Meend (${startBeat + 1}–${endBeat + 1}).`,
+        ? `Removed cross-beat ${rowWord}${label} (${startBeat + 1}–${endBeat + 1}).`
+        : `Added cross-beat ${rowWord}${label} (${startBeat + 1}–${endBeat + 1}).`,
       'success',
     );
     return true;
@@ -953,13 +1092,7 @@ export class CellController {
     return true;
   }
 
-  private getWrapPlaceholder(kind: 'group' | 'meend' | OrnamentId, script: ScriptMode): string {
-    if (kind === 'group') {
-      return script === 'deva' ? 'ग म' : script === 'roman-compact' ? 'G M' : 'Ga Ma';
-    }
-    if (kind === 'meend') {
-      return script === 'deva' ? 'ग रे' : script === 'roman-compact' ? 'G R' : 'Ga Re';
-    }
+  private getOrnamentPlaceholder(kind: OrnamentId, script: ScriptMode): string {
     if (kind === 'khatka' || kind === 'murki') {
       return script === 'deva' ? 'प' : script === 'roman-compact' ? 'P' : 'Pa';
     }

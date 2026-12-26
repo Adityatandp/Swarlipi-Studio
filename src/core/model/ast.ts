@@ -387,6 +387,15 @@ function resizeMeendSpans(
   return adjusted.length > 0 ? adjusted : undefined;
 }
 
+const AVARTAN_SPAN_KEYS = [
+  'meendSpans',
+  'groupSpans',
+  'lyricMeendSpans',
+  'lyricGroupSpans',
+] as const;
+
+type AvartanSpanKey = (typeof AVARTAN_SPAN_KEYS)[number];
+
 function resizeSectionTruncate(section: SectionNode, newBeats: number): SectionNode {
   if (section.mode !== 'metered') {
     return structuredCloneSafe(section);
@@ -397,9 +406,11 @@ function resizeSectionTruncate(section: SectionNode, newBeats: number): SectionN
       return existing ? cloneBeatCell(existing) : createEmptyBeatCell();
     });
     const nextAv: AvartanNode = { id: av.id, beats };
-    const meendSpans = resizeMeendSpans(av.meendSpans, newBeats);
-    if (meendSpans) {
-      nextAv.meendSpans = meendSpans;
+    for (const key of AVARTAN_SPAN_KEYS) {
+      const resized = resizeMeendSpans(av[key], newBeats);
+      if (resized) {
+        nextAv[key] = resized;
+      }
     }
     return nextAv;
   });
@@ -414,23 +425,31 @@ function resizeSectionReflow(section: SectionNode, newBeats: number): SectionNod
     return structuredCloneSafe(section);
   }
 
-  // Flatten all beats while tracking global offsets for cross-beat meends.
+  // Flatten all beats while tracking global offsets for all cross-beat spans.
   const flatBeats: BeatCell[] = [];
-  const flatMeends: Array<{ id: string; start: number; end: number }> = [];
+  const flatSpans: Record<AvartanSpanKey, Array<{ id: string; start: number; end: number }>> = {
+    meendSpans: [],
+    groupSpans: [],
+    lyricMeendSpans: [],
+    lyricGroupSpans: [],
+  };
 
   for (const av of section.avartans) {
     const baseOffset = flatBeats.length;
     for (const beat of av.beats) {
       flatBeats.push(cloneBeatCell(beat));
     }
-    if (av.meendSpans) {
-      for (const span of av.meendSpans) {
-        if (span.startBeat < span.endBeat) {
-          flatMeends.push({
-            id: span.id,
-            start: baseOffset + span.startBeat,
-            end: baseOffset + span.endBeat,
-          });
+    for (const key of AVARTAN_SPAN_KEYS) {
+      const spans = av[key];
+      if (spans) {
+        for (const span of spans) {
+          if (span.startBeat < span.endBeat) {
+            flatSpans[key].push({
+              id: span.id,
+              start: baseOffset + span.startBeat,
+              end: baseOffset + span.endBeat,
+            });
+          }
         }
       }
     }
@@ -464,24 +483,25 @@ function resizeSectionReflow(section: SectionNode, newBeats: number): SectionNod
       return existing ? existing : createEmptyBeatCell();
     });
 
-    const rowMeends: CrossBeatMeend[] = [];
-    for (const m of flatMeends) {
-      if (m.start >= rowStart && m.end < rowEnd) {
-        rowMeends.push({
-          id: m.id,
-          startBeat: m.start - rowStart,
-          endBeat: m.end - rowStart,
-        });
-      }
-    }
-
     const existingAvId = section.avartans[row]?.id;
     const nextAv: AvartanNode = {
       id: existingAvId ?? createId('av'),
       beats,
     };
-    if (rowMeends.length > 0) {
-      nextAv.meendSpans = rowMeends;
+    for (const key of AVARTAN_SPAN_KEYS) {
+      const rowSpans: CrossBeatMeend[] = [];
+      for (const s of flatSpans[key]) {
+        if (s.start >= rowStart && s.end < rowEnd) {
+          rowSpans.push({
+            id: s.id,
+            startBeat: s.start - rowStart,
+            endBeat: s.end - rowStart,
+          });
+        }
+      }
+      if (rowSpans.length > 0) {
+        nextAv[key] = rowSpans;
+      }
     }
     avartans.push(nextAv);
   }

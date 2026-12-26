@@ -7,6 +7,7 @@ import type {
   DocumentMeta,
   DocumentPreferences,
   FreeformLine,
+  LyricInlineSpan,
   NoteNode,
   OctaveOffset,
   ScriptMode,
@@ -327,6 +328,49 @@ function validateInlineArray(
   return { ok: true, nodes: normalizeAst(nodes) };
 }
 
+function validateLyricSpans(
+  raw: unknown,
+  lyricLength: number,
+  path: string,
+): { ok: true; spans: LyricInlineSpan[] | undefined } | { ok: false; error: string } {
+  if (raw === undefined) {
+    return { ok: true, spans: undefined };
+  }
+  if (!Array.isArray(raw)) {
+    return { ok: false, error: `${path} must be an array.` };
+  }
+  const spans: LyricInlineSpan[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const item = raw[i];
+    const itemPath = `${path}[${i}]`;
+    if (!isPlainObject(item)) {
+      return { ok: false, error: `${itemPath} must be an object.` };
+    }
+    const kind = item['kind'];
+    if (kind !== 'group' && kind !== 'meend') {
+      return { ok: false, error: `${itemPath}.kind must be "group" or "meend".` };
+    }
+    const start = item['start'];
+    const end = item['end'];
+    if (
+      typeof start !== 'number' ||
+      typeof end !== 'number' ||
+      !Number.isInteger(start) ||
+      !Number.isInteger(end) ||
+      start < 0 ||
+      end <= start ||
+      end > lyricLength
+    ) {
+      return {
+        ok: false,
+        error: `${itemPath} has invalid offsets for lyric length ${lyricLength}.`,
+      };
+    }
+    spans.push({ kind, start, end });
+  }
+  return { ok: true, spans: spans.length > 0 ? spans : undefined };
+}
+
 function validateBeatCell(
   raw: unknown,
   path: string,
@@ -345,8 +389,19 @@ function validateBeatCell(
     swaras: swarasRes.nodes,
     lyric: raw['lyric'],
   };
+  const lyricSpansRes = validateLyricSpans(
+    raw['lyricSpans'],
+    cell.lyric.length,
+    `${path}.lyricSpans`,
+  );
+  if (!lyricSpansRes.ok) {
+    return lyricSpansRes;
+  }
+  if (lyricSpansRes.spans) {
+    cell.lyricSpans = lyricSpansRes.spans;
+  }
   if (isPlainObject(raw['annotations'])) {
-    cell.annotations = { ...raw['annotations'] };
+    cell.annotations = copySafeRecord(raw['annotations']);
   } else if (raw['annotations'] !== undefined) {
     return { ok: false, error: `${path}.annotations must be an object.` };
   }
@@ -586,20 +641,24 @@ export function validateV2Document(raw: unknown, taals: TaalValidatorLookup): Va
             `${avPath} had ${beats.length} beats (expected ${expectedBeats}); keeping extra beats.`,
           );
         }
-        const spansRes = validateMeendSpans(
-          rawAv['meendSpans'],
-          beats.length,
-          `${avPath}.meendSpans`,
-        );
-        if (!spansRes.ok) {
-          return spansRes;
-        }
         const avartan: AvartanNode = {
           id: rawAv['id'],
           beats,
         };
-        if (spansRes.spans) {
-          avartan.meendSpans = spansRes.spans;
+        const spanKeys = [
+          'meendSpans',
+          'groupSpans',
+          'lyricMeendSpans',
+          'lyricGroupSpans',
+        ] as const;
+        for (const key of spanKeys) {
+          const spansRes = validateMeendSpans(rawAv[key], beats.length, `${avPath}.${key}`);
+          if (!spansRes.ok) {
+            return spansRes;
+          }
+          if (spansRes.spans) {
+            avartan[key] = spansRes.spans;
+          }
         }
         avartans.push(avartan);
       }
