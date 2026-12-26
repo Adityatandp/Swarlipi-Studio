@@ -32,18 +32,15 @@
 }
 
 .avartan-grid {
-  display: grid;
-  grid-template-rows: auto auto auto auto;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
   width: max-content;
   min-width: 100%;
   border: 1.5px solid var(--border-grid);
   border-radius: var(--radius-md);
   overflow: hidden;
   background-color: var(--bg-elevated);
-}
-
-.avartan-grid:has(.cell-theka) {
-  grid-template-rows: auto auto auto auto auto;
 }
 
 /* Wide taals (e.g. 16-beat Teentaal) scroll gently on narrow screens unless split */
@@ -104,10 +101,10 @@
    ========================================================================== */
 
 .beat-cell {
-  display: grid;
-  grid-template-columns: auto;
-  grid-template-rows: subgrid;
-  grid-row: 1 / -1;
+  flex: 1 0 var(--beat-min-width, 58px);
+  display: flex;
+  flex-direction: column;
+  min-width: max-content;
   border-right: 1px solid var(--border-hairline);
   background-color: var(--bg-elevated);
   transition: background-color var(--duration-fast) var(--ease-standard);
@@ -134,6 +131,7 @@
 
 /* Row 1: Matra Number */
 .cell-num {
+  flex: 0 0 auto;
   padding: 0.22rem 2px;
   text-align: center;
   font-size: var(--text-2xs);
@@ -145,8 +143,9 @@
   user-select: none;
 }
 
-/* Row 2: Swara (BLOCK flow preserves spaces; nowrap expands column instead of row height) */
+/* Row 2: Swara (BLOCK flow preserves spaces; pre expands column instead of row height) */
 .cell-swara {
+  flex: 1 0 var(--swara-min-height, 4.6rem);
   display: block;
   min-width: 0;
   min-height: var(--swara-min-height, 4.6rem);
@@ -173,6 +172,7 @@
 
 /* Row 3: Lyric / शब्द (plain text with optional group/meend arcs) */
 .cell-lyric {
+  flex: 0 0 var(--lyric-min-height, 2.4rem);
   display: block;
   min-width: 0;
   min-height: var(--lyric-min-height, 2.4rem);

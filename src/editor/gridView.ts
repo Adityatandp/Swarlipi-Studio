@@ -549,9 +549,6 @@ export class GridView {
     const grid = el('div', {
       className: 'avartan-grid',
       dataset: { beats: String(chunkLen) },
-      style: {
-        gridTemplateColumns: `repeat(${chunkLen}, minmax(var(--beat-min-width, 58px), max-content))`,
-      },
     });
 
     const thekaArr =
