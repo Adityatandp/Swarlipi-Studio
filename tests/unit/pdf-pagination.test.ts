@@ -74,13 +74,23 @@ describe('pdfPagination (direct TS import, Bug #9 fixed)', () => {
   });
 
   it('defaults to Portrait A4 with standard 12mm margins and auto Split 8+8 for 12+ beat taals', async () => {
-    const { DEFAULT_PDF_SETTINGS, resolvePdfPageGeometry, shouldSplitBeatsForPdf } =
-      await import('../../src/core');
+    const {
+      DEFAULT_PDF_SETTINGS,
+      formatPdfMetaLabel,
+      resolvePdfPageGeometry,
+      shouldSplitBeatsForPdf,
+    } = await import('../../src/core');
     expect(DEFAULT_PDF_SETTINGS.paperSize).toBe('a4');
     expect(DEFAULT_PDF_SETTINGS.orientation).toBe('portrait');
     expect(DEFAULT_PDF_SETTINGS.beatsLayout).toBe('auto');
     expect(DEFAULT_PDF_SETTINGS.footerText).toBe('Swarlipi Studio');
     expect(DEFAULT_PDF_SETTINGS.imageFormat).toBe('png');
+    expect(DEFAULT_PDF_SETTINGS.language).toBe('en');
+
+    expect(formatPdfMetaLabel('metaRaga', 'en')).toBe('Raga');
+    expect(formatPdfMetaLabel('metaRaga', 'hi')).toBe('राग');
+    expect(formatPdfMetaLabel('metaRaga', 'bilingual')).toBe('राग (Raga)');
+    expect(formatPdfMetaLabel('metaUnknown', 'hi')).toBeNull();
 
     const portrait = resolvePdfPageGeometry(DEFAULT_PDF_SETTINGS);
     expect(portrait.widthMm).toBe(210);

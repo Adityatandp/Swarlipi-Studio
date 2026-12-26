@@ -214,6 +214,7 @@ export type PdfMarginPreset = 'compact' | 'standard' | 'wide';
 export type PdfBeatsLayout = 'auto' | 'editor' | 'full';
 export type PdfFontScale = 90 | 100 | 110;
 export type PdfImageFormat = 'png' | 'jpeg';
+export type PdfLanguage = 'en' | 'hi' | 'bilingual';
 
 export interface PdfExportSettings {
   paperSize: PdfPaperSize;
@@ -229,6 +230,7 @@ export interface PdfExportSettings {
   showFooter: boolean;
   footerText: string;
   imageFormat: PdfImageFormat;
+  language: PdfLanguage;
 }
 
 export const DEFAULT_PDF_SETTINGS: PdfExportSettings = {
@@ -245,7 +247,34 @@ export const DEFAULT_PDF_SETTINGS: PdfExportSettings = {
   showFooter: true,
   footerText: 'Swarlipi Studio',
   imageFormat: 'png',
+  language: 'en',
 };
+
+const PDF_META_LABELS: Record<string, { en: string; hi: string }> = {
+  metaRaga: { en: 'Raga', hi: 'राग' },
+  metaTaal: { en: 'Taal', hi: 'ताल' },
+  metaLaya: { en: 'Laya / Tempo', hi: 'लय' },
+  metaComposer: { en: 'Composer / Artist', hi: 'रचयिता / कलाकार' },
+  metaThaat: { en: 'Thaat', hi: 'थाट' },
+  metaVadi: { en: 'Vadi', hi: 'वादी' },
+  metaSamvadi: { en: 'Samvadi', hi: 'संवादी' },
+  metaSamay: { en: 'Samay (Time)', hi: 'समय' },
+  metaForm: { en: 'Form / Genre', hi: 'प्रकार' },
+  metaKeySa: { en: 'Scale / Sa', hi: 'सप्तक / सा' },
+  metaBpm: { en: 'BPM', hi: 'गति (BPM)' },
+  metaAaroh: { en: 'Aaroh', hi: 'आरोह' },
+  metaAvaroh: { en: 'Avaroh', hi: 'अवरोह' },
+  metaPakad: { en: 'Pakad', hi: 'पकड़' },
+};
+
+/** Return consistent localized metadata label for PDF export (`en` | `hi` | `bilingual`). */
+export function formatPdfMetaLabel(forId: string, lang: PdfLanguage): string | null {
+  const entry = PDF_META_LABELS[forId];
+  if (!entry) return null;
+  if (lang === 'hi') return entry.hi;
+  if (lang === 'bilingual') return `${entry.hi} (${entry.en})`;
+  return entry.en;
+}
 
 const PAPER_SIZES_MM: Record<PdfPaperSize, { width: number; height: number }> = {
   a4: { width: 210, height: 297 },

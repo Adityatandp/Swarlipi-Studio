@@ -564,6 +564,7 @@ describe('builtin-pdf plugin', () => {
       showFooter: true,
       footerText: 'Swarlipi Studio',
       imageFormat: 'png',
+      language: 'en',
     });
     expect(landscapeStage.style.width).toBe('1050px');
     expect(stage.querySelector('.meta-title-print')?.textContent).toBe('Raga Yaman Bandish');

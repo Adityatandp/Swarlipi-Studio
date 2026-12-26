@@ -1,5 +1,6 @@
 import {
   DEFAULT_PDF_SETTINGS,
+  formatPdfMetaLabel,
   getPdfPageRanges,
   getPdfProtectedAreas,
   resolvePdfPageGeometry,
@@ -10,6 +11,7 @@ import {
   type PdfExportSettings,
   type PdfFontScale,
   type PdfImageFormat,
+  type PdfLanguage,
   type PdfMarginPreset,
   type PdfOrientation,
   type PdfPageRange,
@@ -46,6 +48,9 @@ function isValidFontScale(v: unknown): v is PdfFontScale {
 }
 function isValidImageFormat(v: unknown): v is PdfImageFormat {
   return v === 'png' || v === 'jpeg';
+}
+function isValidLanguage(v: unknown): v is PdfLanguage {
+  return v === 'en' || v === 'hi' || v === 'bilingual';
 }
 
 /** Load persisted PDF Page Setup preferences safely from localStorage. */
@@ -99,6 +104,9 @@ export function loadPdfSettings(): PdfExportSettings {
       imageFormat: isValidImageFormat(parsed['imageFormat'])
         ? parsed['imageFormat']
         : DEFAULT_PDF_SETTINGS.imageFormat,
+      language: isValidLanguage(parsed['language'])
+        ? parsed['language']
+        : DEFAULT_PDF_SETTINGS.language,
     };
   } catch {
     return { ...DEFAULT_PDF_SETTINGS };
@@ -424,6 +432,28 @@ export function buildPdfExportStage(
     node.setAttribute('spellcheck', 'false');
   });
 
+  // Apply consistent language for metadata labels & section mode badges
+  clone.querySelectorAll<HTMLLabelElement>('.meta-label').forEach((label) => {
+    const forId = label.getAttribute('for');
+    if (!forId) return;
+    const localized = formatPdfMetaLabel(forId, settings.language);
+    if (localized) {
+      label.textContent = localized;
+    }
+  });
+  if (settings.language !== 'en') {
+    clone.querySelectorAll<HTMLElement>('.section-mode-badge').forEach((badge) => {
+      const text = badge.textContent?.trim() ?? '';
+      if (/^(\d+)\s*matras$/i.test(text)) {
+        const count = text.match(/^(\d+)/)?.[1] ?? '';
+        badge.textContent =
+          settings.language === 'hi' ? `${count} मात्रा` : `${count} मात्रा (matras)`;
+      } else if (/free-time/i.test(text)) {
+        badge.textContent = settings.language === 'hi' ? 'अनिबद्ध (आलाप)' : 'अनिबद्ध (Free-time)';
+      }
+    });
+  }
+
   // Apply Portrait auto-split (8+8) or Full Row override
   applyBeatsLayoutToClone(clone, settings);
 
@@ -479,10 +509,13 @@ function renderHeaderFooterStrip(
   };
 }
 
-function buildRunningHeaderText(doc: SwarlipiDocument): string {
+function buildRunningHeaderText(doc: SwarlipiDocument, language: PdfLanguage = 'en'): string {
   const parts: string[] = [];
   if (doc.meta.title.trim()) parts.push(doc.meta.title.trim());
-  if (doc.meta.raga?.trim()) parts.push(`Raga ${doc.meta.raga.trim()}`);
+  if (doc.meta.raga?.trim()) {
+    const prefix = language === 'hi' ? 'राग' : language === 'bilingual' ? 'राग / Raga' : 'Raga';
+    parts.push(`${prefix} ${doc.meta.raga.trim()}`);
+  }
   if (doc.taal?.id?.trim()) {
     const taalLabel = doc.taal.id.charAt(0).toUpperCase() + doc.taal.id.slice(1);
     parts.push(taalLabel);
@@ -607,7 +640,9 @@ export async function exportSheetToPdf(
     const pageWidthMm = pdf.internal.pageSize.getWidth();
     const pageHeightMm = pdf.internal.pageSize.getHeight();
     const hasNonAscii = (s: string) => /[^\x20-\x7E]/.test(s);
-    const headerText = settings.showRunningHeader ? buildRunningHeaderText(doc) : '';
+    const headerText = settings.showRunningHeader
+      ? buildRunningHeaderText(doc, settings.language)
+      : '';
     const footerLabel = settings.showFooter ? settings.footerText.trim() : '';
 
     ranges.forEach((range, index) => {
@@ -828,6 +863,16 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
         }) as HTMLSelectElement;
         formatSelect.value = current.imageFormat;
 
+        const langSelect = el('select', {
+          id: 'pdfLanguage',
+          children: [
+            el('option', { value: 'en', text: 'English (Raga, Taal…)' }),
+            el('option', { value: 'hi', text: 'हिन्दी (राग, ताल…)' }),
+            el('option', { value: 'bilingual', text: 'Bilingual (राग (Raga)…)' }),
+          ],
+        }) as HTMLSelectElement;
+        langSelect.value = current.language;
+
         const footerInput = el('input', {
           id: 'pdfFooterText',
           type: 'text',
@@ -876,6 +921,7 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
             ? (Number(scaleSelect.value) as PdfFontScale)
             : 100,
           imageFormat: isValidImageFormat(formatSelect.value) ? formatSelect.value : 'png',
+          language: isValidLanguage(langSelect.value) ? langSelect.value : 'en',
           showDetails: chkDetails.input.checked,
           showTheka: chkTheka.input.checked,
           showLegend: chkLegend.input.checked,
@@ -903,6 +949,7 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
                 makeField('Beats per Row (12+)', beatsSelect),
                 makeField('Text Scale', scaleSelect),
                 makeField('Quality', formatSelect),
+                makeField('Label Language', langSelect, true),
                 makeField('Footer Text', footerInput, true),
               ],
             }),
