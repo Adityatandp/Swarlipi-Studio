@@ -502,6 +502,24 @@ export function buildPdfExportStage(
   // Apply Portrait auto-split (8+8) or Full Row override
   applyBeatsLayoutToClone(clone, settings);
 
+  // Show beat numbers (1..16) only once at the top of each section for full-row avartans
+  clone.querySelectorAll<HTMLElement>('.section-block').forEach((sec) => {
+    let seenBeatCount: number | null = null;
+    sec.querySelectorAll<HTMLElement>('.avartan-block').forEach((block) => {
+      const isSplit = block.querySelector(':scope > .avartan-split') !== null;
+      const cellCount = block.querySelectorAll('.beat-cell').length;
+      if (isSplit || cellCount === 0) {
+        seenBeatCount = null;
+        return;
+      }
+      if (seenBeatCount === cellCount) {
+        block.classList.add('is-repeat-avartan');
+      } else {
+        seenBeatCount = cellCount;
+      }
+    });
+  });
+
   stage.appendChild(clone);
   return stage;
 }
