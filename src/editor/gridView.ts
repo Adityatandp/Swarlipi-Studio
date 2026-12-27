@@ -503,7 +503,9 @@ export class GridView {
           wrapper.dataset['overlaySpans'] = JSON.stringify(overlaySpans);
           renderMeendOverlay(wrapper, overlaySpans);
         }
-        return wrapper;
+        const scroll = el('div', { className: 'avartan-scroll' });
+        scroll.appendChild(wrapper);
+        return scroll;
       };
       splitWrap.appendChild(renderSplitHalf(0, firstHalfCount));
       splitWrap.appendChild(renderSplitHalf(firstHalfCount, taal.beats));
