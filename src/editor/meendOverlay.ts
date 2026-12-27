@@ -178,11 +178,16 @@ function drawOverlayPaths(
         continue;
       }
 
+      const cellFontSize = parseFloat(window.getComputedStyle(startCell).fontSize) || 16;
+      const strokeWidth = Math.max(0.85, Math.min(1.45, cellFontSize * 0.08));
       const x1 = startRect.left - wrapperRect.left + startRect.width * 0.42;
       const x2 = endRect.left - wrapperRect.left + endRect.width * 0.58;
       const midX = (x1 + x2) / 2;
-      const laneStep = 7;
-      const arcHeight = Math.min(18, Math.max(9, Math.abs(x2 - x1) * 0.07));
+      const laneStep = Math.max(4.5, cellFontSize * 0.38);
+      const arcHeight = Math.min(
+        cellFontSize * 0.9,
+        Math.max(cellFontSize * 0.42, Math.abs(x2 - x1) * 0.055),
+      );
 
       let yBase: number;
       let yCtrl: number;
@@ -205,7 +210,7 @@ function drawOverlayPaths(
         d: `M ${x1.toFixed(1)} ${yBase.toFixed(1)} Q ${midX.toFixed(1)} ${yCtrl.toFixed(1)} ${x2.toFixed(1)} ${yBase.toFixed(1)}`,
         fill: 'none',
         stroke: group.kind === 'meend' ? '#6e1b28' : '#181310',
-        'stroke-width': '1.8',
+        'stroke-width': strokeWidth.toFixed(2),
         'stroke-linecap': 'round',
         'data-meend-id': span.id,
         'data-span-kind': group.kind,

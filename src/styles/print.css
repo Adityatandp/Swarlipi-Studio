@@ -92,8 +92,9 @@
 
 .pdf-export-mode .cell-num,
 .pdf-export-stage .cell-num {
-  min-height: 1.15rem !important;
-  padding: 0.06rem 2px !important;
+  font-size: 0.58rem !important;
+  min-height: 1.05rem !important;
+  padding: 0.05rem 2px !important;
 }
 
 .pdf-export-mode .avartan-block.is-repeat-avartan .cell-num,
@@ -134,8 +135,9 @@
 
 .pdf-export-mode .cell-lyric,
 .pdf-export-stage .cell-lyric {
+  font-size: 0.86rem;
   flex: 0 0 auto !important;
-  min-height: 1.15rem !important;
+  min-height: 1.1rem !important;
   line-height: 1.25 !important;
   padding: 0.1rem 3px 0.16rem !important;
 }
@@ -154,23 +156,33 @@
 
 .pdf-export-mode .cell-symbol,
 .pdf-export-stage .cell-symbol {
-  min-height: 1.15rem !important;
-  padding: 0.06rem 2px !important;
+  font-size: 0.68rem !important;
+  min-height: 1.08rem !important;
+  padding: 0.05rem 2px !important;
 }
 
 .pdf-export-mode .cell-theka,
 .pdf-export-stage .cell-theka {
-  min-height: 1.05rem !important;
-  padding: 0.05rem 2px !important;
+  font-size: 0.56rem !important;
+  min-height: 1rem !important;
+  padding: 0.04rem 2px !important;
 }
 
 .pdf-export-mode .cell-swara .swara-note,
-.pdf-export-stage .cell-swara .swara-note {
+.pdf-export-stage .cell-swara .swara-note,
+.pdf-export-mode .cell-swara .swara-rest,
+.pdf-export-stage .cell-swara .swara-rest {
   margin: 0 0.03em !important;
 }
 
 .pdf-export-mode .cell-swara .swara-note + .swara-note,
-.pdf-export-stage .cell-swara .swara-note + .swara-note {
+.pdf-export-stage .cell-swara .swara-note + .swara-note,
+.pdf-export-mode .cell-swara .swara-note + .swara-rest,
+.pdf-export-stage .cell-swara .swara-note + .swara-rest,
+.pdf-export-mode .cell-swara .swara-rest + .swara-note,
+.pdf-export-stage .cell-swara .swara-rest + .swara-note,
+.pdf-export-mode .cell-swara .swara-rest + .swara-rest,
+.pdf-export-stage .cell-swara .swara-rest + .swara-rest {
   margin-left: 0.06em !important;
 }
 
