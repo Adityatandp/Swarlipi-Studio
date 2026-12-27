@@ -290,7 +290,7 @@
 /* Komal only: crisp horizontal underline bar directly below glyph */
 .swara-note[data-alteration='komal']::after {
   content: '';
-  top: calc(100% + 0.06em);
+  top: calc(100% - 0.08em);
   width: 90%;
   min-width: 0.72em;
   height: 1.8px;
@@ -301,7 +301,7 @@
 /* Mandra only: crisp circular dot (0.20em dia) centered below glyph */
 .swara-note[data-octave='-1']::after {
   content: '';
-  top: calc(100% + 0.14em);
+  top: calc(100% - 0.04em);
   width: 0.2em;
   height: 0.2em;
   border-radius: 50%;
@@ -311,7 +311,7 @@
 /* Ati-Mandra only: crisp horizontal double dot below glyph */
 .swara-note[data-octave='-2']::after {
   content: '';
-  top: calc(100% + 0.14em);
+  top: calc(100% - 0.04em);
   width: 0.56em;
   height: 0.2em;
   background-image:
@@ -329,10 +329,10 @@
 /* Komal + Mandra: Komal bar INNER (top), Mandra dot OUTER (bottom) */
 .swara-note[data-alteration='komal'][data-octave='-1']::after {
   content: '';
-  top: calc(100% + 0.06em);
+  top: calc(100% - 0.08em);
   width: 90%;
   min-width: 0.72em;
-  height: 0.44em;
+  height: 0.42em;
   border-radius: 0;
   background-color: transparent;
   background-image:
@@ -350,10 +350,10 @@
 /* Komal + Ati-Mandra: Komal bar INNER (top), double dot OUTER (bottom) */
 .swara-note[data-alteration='komal'][data-octave='-2']::after {
   content: '';
-  top: calc(100% + 0.06em);
+  top: calc(100% - 0.08em);
   width: 90%;
   min-width: 0.72em;
-  height: 0.44em;
+  height: 0.42em;
   border-radius: 0;
   background-color: transparent;
   background-image:
@@ -376,7 +376,7 @@
 /* Tivra only: crisp CSS vertical hairline stroke (replaces tall '।') */
 .swara-note[data-alteration='tivra']::before {
   content: '';
-  bottom: calc(100% + 0.08em);
+  bottom: calc(100% - 0.08em);
   width: 1.8px;
   height: 0.42em;
   border-radius: 1px;
@@ -386,7 +386,7 @@
 /* Taar only: crisp circular dot (0.20em dia, replaces heavy '•') */
 .swara-note[data-octave='1']::before {
   content: '';
-  bottom: calc(100% + 0.16em);
+  bottom: calc(100% - 0.04em);
   width: 0.2em;
   height: 0.2em;
   border-radius: 50%;
@@ -396,7 +396,7 @@
 /* Ati-Taar only: crisp horizontal double dot above glyph */
 .swara-note[data-octave='2']::before {
   content: '';
-  bottom: calc(100% + 0.16em);
+  bottom: calc(100% - 0.04em);
   width: 0.56em;
   height: 0.2em;
   background-image:
@@ -414,9 +414,9 @@
 /* Tivra + Taar: Tivra tick INNER (bottom), Taar dot OUTER (top) */
 .swara-note[data-alteration='tivra'][data-octave='1']::before {
   content: '';
-  bottom: calc(100% + 0.08em);
+  bottom: calc(100% - 0.08em);
   width: 0.56em;
-  height: 0.78em;
+  height: 0.76em;
   border-radius: 0;
   background-color: transparent;
   background-image:
@@ -434,9 +434,9 @@
 /* Tivra + Ati-Taar: Tivra tick INNER (bottom), double dot OUTER (top) */
 .swara-note[data-alteration='tivra'][data-octave='2']::before {
   content: '';
-  bottom: calc(100% + 0.08em);
+  bottom: calc(100% - 0.08em);
   width: 0.64em;
-  height: 0.78em;
+  height: 0.76em;
   border-radius: 0;
   background-color: transparent;
   background-image:
