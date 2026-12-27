@@ -290,21 +290,21 @@
 /* Komal only: crisp horizontal underline bar directly below glyph */
 .swara-note[data-alteration='komal']::after {
   content: '';
-  top: calc(100% - 0.08em);
+  top: calc(100% - 0.1em);
   width: 90%;
   min-width: 0.72em;
-  height: 1.8px;
-  border-radius: 1px;
+  height: 0.1em;
+  border-radius: 0.05em;
   background-color: var(--accent-maroon);
 }
 
-/* Mandra only: crisp circular dot (0.20em dia) below glyph */
+/* Mandra only: crisp circular dot (0.16em dia) tucked snugly below glyph */
 .swara-note[data-octave='-1']::after {
   content: '';
-  top: calc(100% - 0.16em);
-  left: calc(50% - 0.08em);
-  width: 0.2em;
-  height: 0.2em;
+  top: calc(100% - 0.21em);
+  left: calc(50% - 0.06em);
+  width: 0.16em;
+  height: 0.16em;
   border-radius: 50%;
   background-color: var(--ink-primary);
 }
@@ -312,16 +312,16 @@
 /* Ati-Mandra only: crisp horizontal double dot below glyph */
 .swara-note[data-octave='-2']::after {
   content: '';
-  top: calc(100% - 0.16em);
-  left: calc(50% - 0.08em);
-  width: 0.56em;
-  height: 0.2em;
+  top: calc(100% - 0.21em);
+  left: calc(50% - 0.06em);
+  width: 0.44em;
+  height: 0.16em;
   background-image:
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%),
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%);
   background-size:
-    0.2em 0.2em,
-    0.2em 0.2em;
+    0.16em 0.16em,
+    0.16em 0.16em;
   background-position:
     left center,
     right center;
@@ -331,18 +331,18 @@
 /* Komal + Mandra: Komal bar INNER (top), Mandra dot OUTER (bottom) */
 .swara-note[data-alteration='komal'][data-octave='-1']::after {
   content: '';
-  top: calc(100% - 0.08em);
+  top: calc(100% - 0.1em);
   width: 90%;
   min-width: 0.72em;
-  height: 0.42em;
+  height: 0.34em;
   border-radius: 0;
   background-color: transparent;
   background-image:
     linear-gradient(var(--accent-maroon), var(--accent-maroon)),
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%);
   background-size:
-    100% 1.8px,
-    0.2em 0.2em;
+    100% 0.1em,
+    0.16em 0.16em;
   background-position:
     center top,
     center bottom;
@@ -352,10 +352,10 @@
 /* Komal + Ati-Mandra: Komal bar INNER (top), double dot OUTER (bottom) */
 .swara-note[data-alteration='komal'][data-octave='-2']::after {
   content: '';
-  top: calc(100% - 0.08em);
+  top: calc(100% - 0.1em);
   width: 90%;
   min-width: 0.72em;
-  height: 0.42em;
+  height: 0.34em;
   border-radius: 0;
   background-color: transparent;
   background-image:
@@ -363,35 +363,35 @@
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%),
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%);
   background-size:
-    100% 1.8px,
-    0.2em 0.2em,
-    0.2em 0.2em;
+    100% 0.1em,
+    0.16em 0.16em,
+    0.16em 0.16em;
   background-position:
     center top,
-    calc(50% - 0.16em) bottom,
-    calc(50% + 0.16em) bottom;
+    calc(50% - 0.13em) bottom,
+    calc(50% + 0.13em) bottom;
   background-repeat: no-repeat;
 }
 
 /* --- ABOVE BASE: Tivra (inner hairline tick) & Taar / Ati-Taar (outer dot(s)) --- */
 
-/* Tivra only: crisp CSS vertical hairline stroke (replaces tall '।') */
+/* Tivra only: crisp proportional vertical hairline stroke */
 .swara-note[data-alteration='tivra']::before {
   content: '';
   bottom: calc(100% - 0.08em);
-  width: 1.8px;
-  height: 0.42em;
-  border-radius: 1px;
+  width: 0.1em;
+  height: 0.3em;
+  border-radius: 0.05em;
   background-color: var(--accent-maroon);
 }
 
-/* Taar only: crisp circular dot (0.20em dia, nudged right to clear रे matra) */
+/* Taar only: crisp circular dot (0.16em dia, nudged right to clear रे matra) */
 .swara-note[data-octave='1']::before {
   content: '';
   bottom: calc(100% - 0.04em);
   left: calc(50% + 0.14em);
-  width: 0.2em;
-  height: 0.2em;
+  width: 0.16em;
+  height: 0.16em;
   border-radius: 50%;
   background-color: var(--ink-primary);
 }
@@ -400,14 +400,15 @@
 .swara-note[data-octave='2']::before {
   content: '';
   bottom: calc(100% - 0.04em);
-  width: 0.56em;
-  height: 0.2em;
+  left: calc(50% + 0.1em);
+  width: 0.44em;
+  height: 0.16em;
   background-image:
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%),
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%);
   background-size:
-    0.2em 0.2em,
-    0.2em 0.2em;
+    0.16em 0.16em,
+    0.16em 0.16em;
   background-position:
     left center,
     right center;
@@ -418,17 +419,17 @@
 .swara-note[data-alteration='tivra'][data-octave='1']::before {
   content: '';
   bottom: calc(100% - 0.08em);
-  left: 50%;
-  width: 0.56em;
-  height: 0.76em;
+  left: calc(50% + 0.14em);
+  width: 0.44em;
+  height: 0.56em;
   border-radius: 0;
   background-color: transparent;
   background-image:
     linear-gradient(var(--accent-maroon), var(--accent-maroon)),
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%);
   background-size:
-    1.8px 0.42em,
-    0.2em 0.2em;
+    0.1em 0.3em,
+    0.16em 0.16em;
   background-position:
     center bottom,
     center top;
@@ -439,8 +440,9 @@
 .swara-note[data-alteration='tivra'][data-octave='2']::before {
   content: '';
   bottom: calc(100% - 0.08em);
-  width: 0.64em;
-  height: 0.76em;
+  left: calc(50% + 0.1em);
+  width: 0.54em;
+  height: 0.56em;
   border-radius: 0;
   background-color: transparent;
   background-image:
@@ -448,13 +450,13 @@
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%),
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%);
   background-size:
-    1.8px 0.42em,
-    0.2em 0.2em,
-    0.2em 0.2em;
+    0.1em 0.3em,
+    0.16em 0.16em,
+    0.16em 0.16em;
   background-position:
     center bottom,
-    calc(50% - 0.16em) top,
-    calc(50% + 0.16em) top;
+    calc(50% - 0.13em) top,
+    calc(50% + 0.13em) top;
   background-repeat: no-repeat;
 }
 
@@ -488,7 +490,7 @@
   display: inline-block;
   padding: 0 0.22em 0.32em;
   margin: 0 0.06em;
-  border-bottom: 1.8px solid var(--ink-primary);
+  border-bottom: 0.1em solid var(--ink-primary);
   border-bottom-left-radius: 50% 0.38em;
   border-bottom-right-radius: 50% 0.38em;
   line-height: 1.25;
@@ -502,7 +504,7 @@
   position: relative;
   padding: 0.52em 0.22em 0;
   margin: 0 0.06em;
-  border-top: 1.8px solid var(--accent-maroon);
+  border-top: 0.1em solid var(--accent-maroon);
   border-top-left-radius: 50% 0.42em;
   border-top-right-radius: 50% 0.42em;
   line-height: 1.25;
