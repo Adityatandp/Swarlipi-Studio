@@ -105,17 +105,51 @@
 .pdf-export-stage .cell-swara {
   font-size: 0.98rem;
   min-height: 0 !important;
-  line-height: 1.45 !important;
-  padding: 0.95em 3px 0.65em !important;
+  line-height: 1.4 !important;
+  padding: 0.45em 3px 0.38em !important;
   flex: 1 0 auto !important;
+}
+
+/* Adaptive TOP clearance for swara row based on actual content */
+.pdf-export-stage .avartan-wrapper.has-top-marks .cell-swara {
+  padding-top: 0.9em !important;
+}
+.pdf-export-stage .avartan-wrapper.has-top-meend .cell-swara {
+  padding-top: 1.25em !important;
+}
+.pdf-export-stage .avartan-wrapper.has-nested-meend .cell-swara {
+  padding-top: 1.55em !important;
+}
+
+/* Adaptive BOTTOM clearance for swara row based on actual content */
+.pdf-export-stage .avartan-wrapper.has-bottom-marks .cell-swara {
+  padding-bottom: 0.68em !important;
+}
+.pdf-export-stage .avartan-wrapper.has-bottom-group .cell-swara {
+  padding-bottom: 0.95em !important;
+}
+.pdf-export-stage .avartan-wrapper.has-nested-group .cell-swara {
+  padding-bottom: 1.25em !important;
 }
 
 .pdf-export-mode .cell-lyric,
 .pdf-export-stage .cell-lyric {
   flex: 0 0 auto !important;
-  min-height: 1.3rem !important;
+  min-height: 1.15rem !important;
   line-height: 1.25 !important;
-  padding: 0.08rem 3px 0.22rem !important;
+  padding: 0.1rem 3px 0.16rem !important;
+}
+
+/* Adaptive lyric clearance when lyrics contain meend/group/nested arcs */
+.pdf-export-stage .avartan-wrapper.has-lyric-meend .cell-lyric {
+  padding-top: 0.55rem !important;
+}
+.pdf-export-stage .avartan-wrapper.has-lyric-group .cell-lyric {
+  padding-bottom: 0.45rem !important;
+}
+.pdf-export-stage .avartan-wrapper.has-lyric-nested .cell-lyric {
+  padding-top: 0.72rem !important;
+  padding-bottom: 0.62rem !important;
 }
 
 .pdf-export-mode .cell-symbol,

@@ -188,14 +188,14 @@ function drawOverlayPaths(
       let yCtrl: number;
       if (group.kind === 'meend') {
         yBase = Math.max(
-          12,
-          startRect.top - wrapperRect.top + (group.field === 'lyric' ? 6 : 14) - lane * laneStep,
+          8,
+          startRect.top - wrapperRect.top + (group.field === 'lyric' ? 4 : 9) - lane * laneStep,
         );
         yCtrl = Math.max(2, yBase - arcHeight);
       } else {
         yBase = Math.min(
-          wrapperRect.height - 8,
-          startRect.bottom - wrapperRect.top - (group.field === 'lyric' ? 6 : 10) + lane * laneStep,
+          wrapperRect.height - 4,
+          startRect.bottom - wrapperRect.top - (group.field === 'lyric' ? 4 : 6) + lane * laneStep,
         );
         yCtrl = Math.min(wrapperRect.height - 2, yBase + arcHeight);
       }

@@ -520,6 +520,53 @@ export function buildPdfExportStage(
     });
   });
 
+  // Adaptive vertical padding per avartan-wrapper based on actual marks, groups, meends & nesting
+  clone.querySelectorAll<HTMLElement>('.avartan-wrapper').forEach((wrapper) => {
+    const spans = parseOverlaySpans(wrapper);
+    const swaraCells = wrapper.querySelectorAll('.cell-swara');
+    const lyricCells = wrapper.querySelectorAll('.cell-lyric');
+    const hasIn = (nodes: NodeListOf<Element>, selector: string) =>
+      Array.from(nodes).some((n) => n.querySelector(selector) !== null);
+
+    const hasNestedMeend = hasIn(swaraCells, '.swara-meend .swara-meend');
+    const hasTopMeend =
+      hasIn(swaraCells, '.swara-meend') || Boolean(spans?.meendSpans && spans.meendSpans.length);
+    const hasTopMarks = hasIn(
+      swaraCells,
+      '.swara-note[data-alteration="tivra"], .swara-note[data-octave="1"], .swara-note[data-octave="2"], .swara-ornament[data-ornament="andolan"], .swara-ornament[data-ornament="gamak"]',
+    );
+
+    const hasNestedGroup = hasIn(swaraCells, '.swara-group .swara-group');
+    const hasBottomGroup =
+      hasIn(swaraCells, '.swara-group') || Boolean(spans?.groupSpans && spans.groupSpans.length);
+    const hasBottomMarks = hasIn(
+      swaraCells,
+      '.swara-note[data-alteration="komal"], .swara-note[data-octave="-1"], .swara-note[data-octave="-2"]',
+    );
+
+    const hasLyricNested =
+      hasIn(lyricCells, '.swara-group .swara-group') ||
+      hasIn(lyricCells, '.swara-meend .swara-meend');
+    const hasLyricMeend =
+      hasIn(lyricCells, '.swara-meend') ||
+      Boolean(spans?.lyricMeendSpans && spans.lyricMeendSpans.length);
+    const hasLyricGroup =
+      hasIn(lyricCells, '.swara-group') ||
+      Boolean(spans?.lyricGroupSpans && spans.lyricGroupSpans.length);
+
+    if (hasNestedMeend) wrapper.classList.add('has-nested-meend');
+    else if (hasTopMeend) wrapper.classList.add('has-top-meend');
+    else if (hasTopMarks) wrapper.classList.add('has-top-marks');
+
+    if (hasNestedGroup) wrapper.classList.add('has-nested-group');
+    else if (hasBottomGroup) wrapper.classList.add('has-bottom-group');
+    else if (hasBottomMarks) wrapper.classList.add('has-bottom-marks');
+
+    if (hasLyricNested) wrapper.classList.add('has-lyric-nested');
+    if (hasLyricMeend) wrapper.classList.add('has-lyric-meend');
+    if (hasLyricGroup) wrapper.classList.add('has-lyric-group');
+  });
+
   stage.appendChild(clone);
   return stage;
 }
