@@ -87,8 +87,16 @@
 
 .pdf-export-mode .cell-swara,
 .pdf-export-stage .cell-swara {
-  font-size: 0.98rem !important;
+  font-size: 0.98rem;
   padding: 1.4em 3px 1.1em !important;
+  flex: 1 0 auto !important;
+}
+
+.pdf-export-mode .cell-lyric,
+.pdf-export-stage .cell-lyric {
+  flex: 0 0 auto !important;
+  min-height: 2.1rem !important;
+  padding: 0.25rem 3px 0.45rem !important;
 }
 
 .pdf-export-mode .cell-swara .swara-note,
@@ -99,6 +107,65 @@
 .pdf-export-mode .cell-swara .swara-note + .swara-note,
 .pdf-export-stage .cell-swara .swara-note + .swara-note {
   margin-left: 0.06em !important;
+}
+
+/* Auto-fit mode: keep dense beats on a single crisp line while JS scales overflowing cells */
+.pdf-auto-fit .cell-swara,
+.pdf-auto-fit .cell-lyric {
+  white-space: pre !important;
+  overflow: visible !important;
+}
+
+/* Borderless / Grid-free classic Bhatkhande mode (keeps clean vibhag bars only) */
+.pdf-no-grid-borders .avartan-grid {
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+.pdf-no-grid-borders .beat-cell {
+  border-right: none !important;
+  background: transparent !important;
+}
+
+.pdf-no-grid-borders .beat-cell.vibhag-start {
+  border-left: 1.5px solid #181310 !important;
+}
+
+.pdf-no-grid-borders .beat-cell:first-child {
+  border-left: none !important;
+}
+
+.pdf-no-grid-borders .cell-num {
+  background: transparent !important;
+  border-bottom: none !important;
+}
+
+.pdf-no-grid-borders .cell-symbol {
+  background: transparent !important;
+  border-top: none !important;
+}
+
+.pdf-no-grid-borders .cell-theka {
+  background: transparent !important;
+  border-top: none !important;
+}
+
+.pdf-no-grid-borders .freeform-line {
+  border: none !important;
+  background: transparent !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+.pdf-no-grid-borders .section-header {
+  border-bottom: none !important;
+}
+
+/* Page break after metadata block (native Print / Vector PDF) */
+.pdf-break-after-meta .meta-bar {
+  break-after: page !important;
+  page-break-after: always !important;
 }
 
 .pdf-export-mode input,

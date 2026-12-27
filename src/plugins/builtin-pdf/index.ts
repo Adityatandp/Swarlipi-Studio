@@ -107,6 +107,22 @@ export function loadPdfSettings(): PdfExportSettings {
       language: isValidLanguage(parsed['language'])
         ? parsed['language']
         : DEFAULT_PDF_SETTINGS.language,
+      showGridBorders:
+        typeof parsed['showGridBorders'] === 'boolean'
+          ? parsed['showGridBorders']
+          : DEFAULT_PDF_SETTINGS.showGridBorders,
+      showAlaap:
+        typeof parsed['showAlaap'] === 'boolean'
+          ? parsed['showAlaap']
+          : DEFAULT_PDF_SETTINGS.showAlaap,
+      pageBreakAfterMeta:
+        typeof parsed['pageBreakAfterMeta'] === 'boolean'
+          ? parsed['pageBreakAfterMeta']
+          : DEFAULT_PDF_SETTINGS.pageBreakAfterMeta,
+      autoFitNotes:
+        typeof parsed['autoFitNotes'] === 'boolean'
+          ? parsed['autoFitNotes']
+          : DEFAULT_PDF_SETTINGS.autoFitNotes,
     };
   } catch {
     return { ...DEFAULT_PDF_SETTINGS };
@@ -381,6 +397,13 @@ export function buildPdfExportStage(
   stage.setAttribute('aria-hidden', 'true');
   stage.style.width = `${geo.stageWidthPx}px`;
 
+  if (!settings.showGridBorders) {
+    stage.classList.add('pdf-no-grid-borders');
+  }
+  if (settings.autoFitNotes) {
+    stage.classList.add('pdf-auto-fit');
+  }
+
   const clone = sourceSheet.cloneNode(true) as HTMLElement;
 
   if (settings.fontScale !== 100) {
@@ -421,6 +444,17 @@ export function buildPdfExportStage(
   });
 
   // Apply visibility options
+  if (!settings.showAlaap) {
+    clone.querySelectorAll<HTMLElement>('.section-block').forEach((sec) => {
+      const isFreeform =
+        sec.dataset['mode'] === 'freeform' || sec.querySelector('.freeform-line') !== null;
+      const titleText =
+        sec.querySelector('.section-title-print')?.textContent?.trim().toLowerCase() ?? '';
+      if (isFreeform || /alaap|आलाप/.test(titleText)) {
+        sec.remove();
+      }
+    });
+  }
   if (!settings.showDetails) {
     clone.querySelectorAll('.meta-details').forEach((n) => n.remove());
   } else {
@@ -470,6 +504,40 @@ export function buildPdfExportStage(
 
   stage.appendChild(clone);
   return stage;
+}
+
+/**
+ * Automatically shrink font-size on dense beat cells inside the PDF stage so notes
+ * and lyrics fit horizontally on a single line without wrapping over rows below.
+ * Falls back to wrapping ONLY if a cell still overflows at minimum readable size.
+ */
+function autoFitCellFonts(stage: HTMLElement): void {
+  if (!stage.classList.contains('pdf-auto-fit')) return;
+
+  const cells = stage.querySelectorAll<HTMLElement>(
+    '.avartan-grid .cell-swara, .avartan-grid .cell-lyric',
+  );
+  cells.forEach((cell) => {
+    const available = cell.clientWidth - 4;
+    if (available <= 10) return;
+    if (cell.scrollWidth <= available) return;
+
+    const isSwara = cell.classList.contains('cell-swara');
+    const minPx = isSwara ? 8.5 : 8;
+    const computed = window.getComputedStyle(cell);
+    const basePx = parseFloat(computed.fontSize) || (isSwara ? 15.5 : 14);
+    const ratio = available / cell.scrollWidth;
+    const fittedPx = Math.max(minPx, basePx * ratio * 0.94);
+
+    cell.style.fontSize = `${fittedPx.toFixed(1)}px`;
+    cell.style.letterSpacing = fittedPx < 11 ? '-0.02em' : '';
+
+    // Last-resort safety: if still overflowing at min readable size, allow wrapping
+    if (cell.scrollWidth > available + 2) {
+      cell.style.whiteSpace = 'pre-wrap';
+      cell.style.overflowWrap = 'break-word';
+    }
+  });
 }
 
 /**
@@ -604,10 +672,21 @@ export async function exportSheetToPdf(
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     }
 
+    autoFitCellFonts(stage);
     reflowStageMeendOverlays(stage);
+
+    const getForcedBreaks = (root: HTMLElement): number[] => {
+      if (!settings.pageBreakAfterMeta) return [];
+      const metaBar = root.querySelector<HTMLElement>('.meta-bar');
+      if (!metaBar) return [];
+      const rootTop = root.getBoundingClientRect().top;
+      const metaBottom = metaBar.getBoundingClientRect().bottom - rootTop;
+      return metaBottom > 10 ? [metaBottom + 4] : [];
+    };
 
     let containerWidth = stage.getBoundingClientRect().width || geo.stageWidthPx;
     let protectedAreas = getPdfProtectedAreas(stage);
+    let forcedBreaks = getForcedBreaks(stage);
 
     const canvas = await html2canvas(stage, {
       scale: 2,
@@ -618,6 +697,7 @@ export async function exportSheetToPdf(
       onclone: (clonedDoc: Document) => {
         const clonedStage = clonedDoc.querySelector<HTMLElement>('.pdf-export-stage');
         if (!clonedStage) return;
+        autoFitCellFonts(clonedStage);
         reflowStageMeendOverlays(clonedStage);
         const clonedWidth = clonedStage.getBoundingClientRect().width;
         if (clonedWidth > 0) {
@@ -626,6 +706,9 @@ export async function exportSheetToPdf(
         const clonedAreas = getPdfProtectedAreas(clonedStage);
         if (clonedAreas.length > 0) {
           protectedAreas = clonedAreas;
+        }
+        if (settings.pageBreakAfterMeta) {
+          forcedBreaks = getForcedBreaks(clonedStage);
         }
       },
     });
@@ -636,6 +719,7 @@ export async function exportSheetToPdf(
       containerWidth,
       pageHeightPx,
       protectedAreas,
+      forcedBreaks,
     );
 
     if (ranges.length === 0) {
@@ -763,8 +847,35 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
 
       const handlePrint = (override?: PdfExportSettings) => {
         options.onBeforeExport?.();
-        applyDynamicPrintPageStyle(override ?? loadPdfSettings());
-        window.print();
+        const active = override ?? loadPdfSettings();
+        applyDynamicPrintPageStyle(active);
+        const sheet =
+          options.getSheetElement?.() ?? document.querySelector<HTMLElement>('.sheet-paper');
+        const applied: string[] = [];
+        if (sheet) {
+          if (!active.showGridBorders) {
+            sheet.classList.add('pdf-no-grid-borders');
+            applied.push('pdf-no-grid-borders');
+          }
+          if (active.pageBreakAfterMeta) {
+            sheet.classList.add('pdf-break-after-meta');
+            applied.push('pdf-break-after-meta');
+          }
+          if (active.autoFitNotes) {
+            sheet.classList.add('pdf-auto-fit');
+            applied.push('pdf-auto-fit');
+          }
+        }
+        const cleanup = () => {
+          if (sheet) {
+            applied.forEach((cls) => sheet.classList.remove(cls));
+          }
+        };
+        try {
+          window.print();
+        } finally {
+          cleanup();
+        }
       };
 
       const runExportPdf = async (settings: PdfExportSettings) => {
@@ -909,6 +1020,22 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
           'Raga & Performance Details',
           current.showDetails,
         );
+        const chkAlaap = makeCheck('pdfShowAlaap', 'Include Alaap Section', current.showAlaap);
+        const chkGridBorders = makeCheck(
+          'pdfShowGridBorders',
+          'Grid & Outer Borders',
+          current.showGridBorders,
+        );
+        const chkAutoFit = makeCheck(
+          'pdfAutoFitNotes',
+          'Auto-Fit Dense Notes',
+          current.autoFitNotes,
+        );
+        const chkPageBreak = makeCheck(
+          'pdfPageBreakAfterMeta',
+          'Page Break After Details',
+          current.pageBreakAfterMeta,
+        );
         const chkTheka = makeCheck('pdfShowTheka', 'Theka Row', current.showTheka);
         const chkLegend = makeCheck('pdfShowLegend', 'Notation Legend', current.showLegend);
         const chkHeader = makeCheck(
@@ -934,6 +1061,10 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
           imageFormat: isValidImageFormat(formatSelect.value) ? formatSelect.value : 'png',
           language: isValidLanguage(langSelect.value) ? langSelect.value : 'en',
           showDetails: chkDetails.input.checked,
+          showAlaap: chkAlaap.input.checked,
+          showGridBorders: chkGridBorders.input.checked,
+          autoFitNotes: chkAutoFit.input.checked,
+          pageBreakAfterMeta: chkPageBreak.input.checked,
           showTheka: chkTheka.input.checked,
           showLegend: chkLegend.input.checked,
           showRunningHeader: chkHeader.input.checked,
@@ -968,6 +1099,10 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
               className: 'pdf-setup-checks',
               children: [
                 chkDetails.node,
+                chkAlaap.node,
+                chkGridBorders.node,
+                chkAutoFit.node,
+                chkPageBreak.node,
                 chkTheka.node,
                 chkLegend.node,
                 chkHeader.node,
