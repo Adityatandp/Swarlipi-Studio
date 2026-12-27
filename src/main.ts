@@ -47,6 +47,7 @@ import { builtinTaalsPlugin } from './plugins/builtin-taals';
 import { createBuiltinTanpuraPlugin } from './plugins/builtin-tanpura';
 import { el } from './ui/dom';
 import { StudioHeader } from './ui/header';
+import { initInstallPrompt } from './ui/installPrompt';
 import { KeypadDock } from './ui/keypad';
 import { MetadataBar } from './ui/metadataBar';
 import { ModalManager } from './ui/modal';
@@ -518,4 +519,5 @@ const root = document.getElementById('app');
 if (root) {
   const app = createStudioApp(root);
   registerServiceWorker(app.toast);
+  initInstallPrompt();
 }
