@@ -248,7 +248,9 @@
 .pdf-export-mode input,
 .pdf-export-mode select,
 .pdf-export-stage input,
-.pdf-export-stage select {
+.pdf-export-stage select,
+.pdf-export-mode .meta-swara-input,
+.pdf-export-stage .meta-swara-input {
   border: none !important;
   background: transparent !important;
   box-shadow: none !important;
@@ -256,6 +258,24 @@
   -webkit-appearance: none !important;
   padding-left: 0 !important;
   padding-right: 0 !important;
+}
+
+.pdf-export-mode .meta-swara-input,
+.pdf-export-stage .meta-swara-input {
+  min-height: 0 !important;
+  padding: 0.45em 0 0.35em !important;
+  font-size: 0.86rem !important;
+  line-height: 1.55 !important;
+}
+
+.pdf-export-mode .meta-swara-input:empty::before,
+.pdf-export-stage .meta-swara-input:empty::before {
+  content: '' !important;
+}
+
+.pdf-export-mode .meta-field-span-4,
+.pdf-export-stage .meta-field-span-4 {
+  grid-column: 1 / -1 !important;
 }
 
 .pdf-export-mode .meta-value-print,

@@ -496,6 +496,36 @@
   grid-column: span 2;
 }
 
+.meta-field-span-4 {
+  grid-column: 1 / -1;
+}
+
+.meta-swara-input {
+  display: block;
+  min-height: 2.85rem;
+  padding: 0.72em 0.65rem 0.62em;
+  font-family: var(--font-deva);
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  cursor: text;
+}
+
+.meta-swara-input:empty::before {
+  content: attr(data-placeholder);
+  color: var(--ink-placeholder);
+  font-weight: 400;
+  pointer-events: none;
+}
+
+.meta-swara-input.selected {
+  background-color: var(--bg-cell-selected);
+  border-color: var(--accent-maroon);
+  box-shadow: 0 0 0 2px rgba(122, 31, 45, 0.14);
+}
+
 /* ==========================================================================
    Sections & Avartan Lines
    ========================================================================== */

@@ -446,11 +446,11 @@ export function buildPdfExportStage(
   // Apply visibility options
   if (!settings.showAlaap) {
     clone.querySelectorAll<HTMLElement>('.section-block').forEach((sec) => {
-      const isFreeform =
-        sec.dataset['mode'] === 'freeform' || sec.querySelector('.freeform-line') !== null;
       const titleText =
         sec.querySelector('.section-title-print')?.textContent?.trim().toLowerCase() ?? '';
-      if (isFreeform || /alaap|आलाप/.test(titleText)) {
+      const isPalta = /palta|पलटा/.test(titleText);
+      const isAlaapTitle = /alaap|आलाप|swar vistar|स्वर विस्तार/.test(titleText);
+      if (!isPalta && isAlaapTitle) {
         sec.remove();
       }
     });

@@ -227,13 +227,6 @@ export function createStudioApp(
     onOpenShortcuts: () => openShortcutsModal(modalManager, commands),
   });
 
-  const metadataBar = new MetadataBar({
-    store,
-    taals,
-    modal: modalManager,
-    toast,
-  });
-
   let sheetRoot: HTMLElement | null = null;
   const cellController = new CellController({
     store,
@@ -242,6 +235,14 @@ export function createStudioApp(
     getRoot: () => sheetRoot,
   });
   cellControllerRef = cellController;
+
+  const metadataBar = new MetadataBar({
+    store,
+    taals,
+    modal: modalManager,
+    toast,
+    cellController,
+  });
 
   const gridView = new GridView({
     store,

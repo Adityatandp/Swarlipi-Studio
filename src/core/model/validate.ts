@@ -501,6 +501,16 @@ function validateMeta(
       meta[key] = val;
     }
   }
+  const optionalAstKeys = ['aarohAst', 'avarohAst', 'pakadAst', 'vadiAst', 'samvadiAst'] as const;
+  for (const key of optionalAstKeys) {
+    if (raw[key] !== undefined) {
+      const res = validateInlineArray(raw[key], `Document meta.${key}`, 0);
+      if (!res.ok) {
+        return res;
+      }
+      meta[key] = res.nodes;
+    }
+  }
   if (typeof raw['tempoBpm'] === 'number') {
     meta.tempoBpm = raw['tempoBpm'];
   }

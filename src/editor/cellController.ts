@@ -141,7 +141,7 @@ export class CellController {
       this.selection.setTypingModifierSpan(null);
       this.selection.setActiveCell(fullDesc);
       cellEl.closest('.beat-cell')?.classList.add('selected');
-      if (fullDesc.mode === 'freeform') {
+      if (fullDesc.mode === 'freeform' || fullDesc.mode === 'meta') {
         cellEl.classList.add('selected');
       }
     });
@@ -150,7 +150,7 @@ export class CellController {
       this.selection.setComposing(false);
       this.selection.setTypingModifierSpan(null);
       cellEl.closest('.beat-cell')?.classList.remove('selected');
-      if (fullDesc.mode === 'freeform') {
+      if (fullDesc.mode === 'freeform' || fullDesc.mode === 'meta') {
         cellEl.classList.remove('selected');
       }
       this.commitCell(fullDesc, 'push');
@@ -251,6 +251,29 @@ export class CellController {
       lyricSpans?: LyricInlineSpan[];
     },
   ): SwarlipiDocument {
+    if (desc.mode === 'meta' && desc.metaKey) {
+      const astKey = `${desc.metaKey}Ast` as
+        'aarohAst' | 'avarohAst' | 'pakadAst' | 'vadiAst' | 'samvadiAst';
+      const currentAst = doc.meta[astKey] ?? [];
+      const currentText = doc.meta[desc.metaKey] ?? '';
+      const updated = updater({ swaras: currentAst, lyric: currentText });
+      const plainText = (desc.el.textContent ?? '').replace(/\s+/g, ' ').trim();
+      if (
+        JSON.stringify(updated.swaras) === JSON.stringify(currentAst) &&
+        plainText === currentText
+      ) {
+        return doc;
+      }
+      if (updated.swaras.length > 0) {
+        doc.meta[astKey] = updated.swaras;
+      } else {
+        delete doc.meta[astKey];
+      }
+      doc.meta[desc.metaKey] = plainText;
+      doc.meta.updatedAt = new Date().toISOString();
+      return doc;
+    }
+
     const section = doc.sections.find((s) => s.id === desc.sectionId);
     if (!section) return doc;
 
@@ -303,7 +326,7 @@ export class CellController {
       return;
     }
 
-    if (desc.mode === 'freeform') {
+    if (desc.mode === 'freeform' || desc.mode === 'meta') {
       return;
     }
 

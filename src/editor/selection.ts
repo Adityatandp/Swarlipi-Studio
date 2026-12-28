@@ -1,11 +1,12 @@
-import type { OctaveOffset, SelectionService, SwaraAlteration } from '../core';
+import type { MetaSwaraKey, OctaveOffset, SelectionService, SwaraAlteration } from '../core';
 
 export interface ActiveCellDescriptor {
   sectionId: string;
   rowId: string;
   beatIndex: number;
   field: 'swaras' | 'lyric';
-  mode: 'metered' | 'freeform';
+  mode: 'metered' | 'freeform' | 'meta';
+  metaKey?: MetaSwaraKey;
   el: HTMLElement;
 }
 

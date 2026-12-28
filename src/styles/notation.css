@@ -31,6 +31,51 @@
   width: 100%;
 }
 
+/* Numbered left gutter for Taal-based (metered) Aalap rows */
+.line-row-content.is-numbered-avartan {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.line-row-content.is-numbered-avartan > .avartan-scroll,
+.line-row-content.is-numbered-avartan > .avartan-split {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.avartan-line-num {
+  flex: 0 0 1.45rem;
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--accent-maroon);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+/* Crisp Bhatkhande Khand / closing double barline (uses pseudo-element so html2canvas renders sharply) */
+.avartan-wrapper.has-khand-end {
+  padding-right: 5px;
+}
+
+.avartan-wrapper.has-khand-end > .avartan-grid {
+  border-right: 1.5px solid var(--border-grid);
+}
+
+.avartan-wrapper.has-khand-end::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2.5px;
+  background-color: var(--border-grid);
+  pointer-events: none;
+}
+
 .avartan-grid {
   display: flex;
   flex-direction: row;

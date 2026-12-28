@@ -31,19 +31,16 @@ export interface SectionPreset {
   readonly id: string;
   readonly label: string;
   readonly mode: SectionMode;
+  readonly numbered?: boolean;
 }
 
 export const SECTION_PRESETS: readonly SectionPreset[] = [
+  { id: 'alaap', label: 'आलाप / स्वर विस्तार (Alaap / Swar Vistar)', mode: 'freeform' },
+  { id: 'palta', label: 'पलटा (Palta)', mode: 'freeform' },
   { id: 'sthayi', label: 'स्थायी (Sthayi)', mode: 'metered' },
   { id: 'antara', label: 'अंतरा (Antara)', mode: 'metered' },
-  { id: 'sanchari', label: 'संचारी (Sanchari)', mode: 'metered' },
-  { id: 'abhog', label: 'आभोग (Abhog)', mode: 'metered' },
-  { id: 'mukhda', label: 'मुखड़ा (Mukhda)', mode: 'metered' },
-  { id: 'alaap', label: 'आलाप (Alaap)', mode: 'freeform' },
+  { id: 'alaap-taal', label: 'आलाप — तालबद्ध (Aalap with Taal)', mode: 'metered', numbered: true },
   { id: 'taan', label: 'तान (Taan)', mode: 'metered' },
-  { id: 'toda', label: 'तोड़ा (Toda)', mode: 'metered' },
-  { id: 'tihai', label: 'तिहाई (Tihai)', mode: 'metered' },
-  { id: 'alankar', label: 'अलंकार (Alankar)', mode: 'metered' },
 ];
 
 export interface GridViewOptions {
@@ -464,7 +461,30 @@ export class GridView {
     showTheka: boolean,
     split16: boolean,
   ): HTMLElement {
-    const content = el('div', { className: 'line-row-content avartan-block pdf-protect' });
+    const isLastAvartan = avIdx === totalLines - 1;
+    const isNumberedAalap =
+      section.mode === 'metered' &&
+      (section.meta?.['numbered'] === true || /आलाप|alaap/i.test(section.title));
+    const content = el('div', {
+      className: [
+        'line-row-content',
+        'avartan-block',
+        'pdf-protect',
+        isLastAvartan ? 'is-khand-end' : '',
+        isNumberedAalap ? 'is-numbered-avartan' : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    });
+    if (isNumberedAalap) {
+      content.appendChild(
+        el('span', {
+          className: 'avartan-line-num',
+          text: `${avIdx + 1}.`,
+          attrs: { 'aria-hidden': 'true' },
+        }),
+      );
+    }
     const shouldSplit = split16 && taal.beats >= 12;
 
     const clipSpans = (spans: AvartanNode['meendSpans'], halfStart: number, halfEnd: number) =>
@@ -482,7 +502,7 @@ export class GridView {
     if (shouldSplit) {
       const splitWrap = el('div', { className: 'avartan-split' });
       const firstHalfCount = Math.ceil(taal.beats / 2);
-      const renderSplitHalf = (halfStart: number, halfEnd: number) => {
+      const renderSplitHalf = (halfStart: number, halfEnd: number, isFinalHalf: boolean) => {
         const wrapper = this.buildGridChunk(
           section,
           av,
@@ -493,6 +513,9 @@ export class GridView {
           taal,
           showTheka,
         );
+        if (isLastAvartan && isFinalHalf) {
+          wrapper.classList.add('has-khand-end');
+        }
         const overlaySpans: AvartanOverlaySpans = {
           meendSpans: clipSpans(av.meendSpans, halfStart, halfEnd),
           groupSpans: clipSpans(av.groupSpans, halfStart, halfEnd),
@@ -507,12 +530,15 @@ export class GridView {
         scroll.appendChild(wrapper);
         return scroll;
       };
-      splitWrap.appendChild(renderSplitHalf(0, firstHalfCount));
-      splitWrap.appendChild(renderSplitHalf(firstHalfCount, taal.beats));
+      splitWrap.appendChild(renderSplitHalf(0, firstHalfCount, false));
+      splitWrap.appendChild(renderSplitHalf(firstHalfCount, taal.beats, true));
       content.appendChild(splitWrap);
     } else {
       const scroll = el('div', { className: 'avartan-scroll' });
       const wrapper = this.buildGridChunk(section, av, avIdx, 0, taal.beats, doc, taal, showTheka);
+      if (isLastAvartan) {
+        wrapper.classList.add('has-khand-end');
+      }
       const overlaySpans: AvartanOverlaySpans = {
         meendSpans: av.meendSpans,
         groupSpans: av.groupSpans,
@@ -668,6 +694,9 @@ export class GridView {
       avartanCount: 1,
       freeformLineCount: 1,
     });
+    if (preset.numbered) {
+      nextSec.meta = { ...nextSec.meta, numbered: true };
+    }
     this.store.dispatch(
       (next) => {
         next.sections.push(nextSec);
