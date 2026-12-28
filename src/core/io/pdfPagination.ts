@@ -121,6 +121,7 @@ export function getPdfPageRanges(
   containerWidth: number,
   pageHeightPx: number,
   protectedAreas: readonly PdfProtectedArea[],
+  forcedBreaks: readonly number[] = [],
 ): PdfPageRange[] {
   if (
     !Number.isFinite(canvasSize.width) ||
@@ -138,6 +139,12 @@ export function getPdfPageRanges(
   const scale = canvasSize.width / containerWidth;
   const pageHeightCanvas = pageHeightPx * scale;
   const cutGap = 2 * scale;
+
+  const normalizedBreaks = forcedBreaks
+    .filter((y) => Number.isFinite(y) && y > 0)
+    .map((y) => Math.min(canvasSize.height, y * scale))
+    .filter((y) => y > 0 && y < canvasSize.height)
+    .sort((a, b) => a - b);
 
   const normalizedAreas = protectedAreas
     .filter((a) => Number.isFinite(a.top) && Number.isFinite(a.bottom) && a.bottom > a.top)
@@ -174,7 +181,11 @@ export function getPdfPageRanges(
   while (start < canvasSize.height) {
     let end = Math.min(start + pageHeightCanvas, canvasSize.height);
 
-    if (end < canvasSize.height) {
+    // Apply the earliest forced page break that falls strictly within (start, end).
+    const nextBreak = normalizedBreaks.find((y) => y > start + cutGap && y < end);
+    if (nextBreak !== undefined) {
+      end = nextBreak;
+    } else if (end < canvasSize.height) {
       for (let i = 0; i < mergedAreas.length; i += 1) {
         const area = mergedAreas[i]!;
         // Cut splits this protected area.
@@ -231,6 +242,10 @@ export interface PdfExportSettings {
   footerText: string;
   imageFormat: PdfImageFormat;
   language: PdfLanguage;
+  showGridBorders: boolean;
+  showAlaap: boolean;
+  pageBreakAfterMeta: boolean;
+  autoFitNotes: boolean;
 }
 
 export const DEFAULT_PDF_SETTINGS: PdfExportSettings = {
@@ -248,6 +263,10 @@ export const DEFAULT_PDF_SETTINGS: PdfExportSettings = {
   footerText: 'Swarlipi Studio',
   imageFormat: 'png',
   language: 'en',
+  showGridBorders: true,
+  showAlaap: true,
+  pageBreakAfterMeta: false,
+  autoFitNotes: true,
 };
 
 const PDF_META_LABELS: Record<string, { en: string; hi: string }> = {

@@ -125,5 +125,13 @@ describe('pdfPagination (direct TS import, Bug #9 fixed)', () => {
     expect(shouldSplitBeatsForPdf({ beatsLayout: 'editor', orientation: 'portrait' }, 16)).toBe(
       null,
     );
+
+    // Forced page break (e.g. after metadata block) cuts cleanly before the end of the page window
+    const forced = getPdfPageRanges({ width: 200, height: 600 }, 200, 300, [], [120]);
+    expect(forced).toEqual([
+      { start: 0, end: 120 },
+      { start: 120, end: 420 },
+      { start: 420, end: 600 },
+    ]);
   });
 });

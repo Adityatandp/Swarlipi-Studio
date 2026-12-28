@@ -71,7 +71,12 @@
 .pdf-export-stage .avartan-split {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
+}
+
+.pdf-export-stage .line-rows,
+.pdf-export-mode .line-rows {
+  gap: 0.45rem !important;
 }
 
 .pdf-export-mode .beat-cell.selected,
@@ -85,20 +90,159 @@
   content: '';
 }
 
+.pdf-export-mode .cell-num,
+.pdf-export-stage .cell-num {
+  font-size: 0.58rem !important;
+  min-height: 1.05rem !important;
+  padding: 0.05rem 2px !important;
+}
+
+.pdf-export-mode .avartan-block.is-repeat-avartan .cell-num,
+.pdf-export-stage .avartan-block.is-repeat-avartan .cell-num {
+  display: none !important;
+}
+
 .pdf-export-mode .cell-swara,
 .pdf-export-stage .cell-swara {
-  font-size: 0.98rem !important;
-  padding: 1.4em 3px 1.1em !important;
+  font-size: 0.98rem;
+  min-height: 0 !important;
+  line-height: 1.4 !important;
+  padding: 0.45em 3px 0.38em !important;
+  flex: 1 0 auto !important;
+}
+
+/* Adaptive TOP clearance for swara row based on actual content */
+.pdf-export-stage .avartan-wrapper.has-top-marks .cell-swara {
+  padding-top: 0.9em !important;
+}
+.pdf-export-stage .avartan-wrapper.has-top-meend .cell-swara {
+  padding-top: 1.25em !important;
+}
+.pdf-export-stage .avartan-wrapper.has-nested-meend .cell-swara {
+  padding-top: 1.55em !important;
+}
+
+/* Adaptive BOTTOM clearance for swara row based on actual content */
+.pdf-export-stage .avartan-wrapper.has-bottom-marks .cell-swara {
+  padding-bottom: 0.68em !important;
+}
+.pdf-export-stage .avartan-wrapper.has-bottom-group .cell-swara {
+  padding-bottom: 0.95em !important;
+}
+.pdf-export-stage .avartan-wrapper.has-nested-group .cell-swara {
+  padding-bottom: 1.25em !important;
+}
+
+.pdf-export-mode .cell-lyric,
+.pdf-export-stage .cell-lyric {
+  font-size: 0.86rem;
+  flex: 0 0 auto !important;
+  min-height: 1.1rem !important;
+  line-height: 1.25 !important;
+  padding: 0.1rem 3px 0.16rem !important;
+}
+
+/* Adaptive lyric clearance when lyrics contain meend/group/nested arcs */
+.pdf-export-stage .avartan-wrapper.has-lyric-meend .cell-lyric {
+  padding-top: 0.55rem !important;
+}
+.pdf-export-stage .avartan-wrapper.has-lyric-group .cell-lyric {
+  padding-bottom: 0.45rem !important;
+}
+.pdf-export-stage .avartan-wrapper.has-lyric-nested .cell-lyric {
+  padding-top: 0.72rem !important;
+  padding-bottom: 0.62rem !important;
+}
+
+.pdf-export-mode .cell-symbol,
+.pdf-export-stage .cell-symbol {
+  font-size: 0.68rem !important;
+  min-height: 1.08rem !important;
+  padding: 0.05rem 2px !important;
+}
+
+.pdf-export-mode .cell-theka,
+.pdf-export-stage .cell-theka {
+  font-size: 0.56rem !important;
+  min-height: 1rem !important;
+  padding: 0.04rem 2px !important;
 }
 
 .pdf-export-mode .cell-swara .swara-note,
-.pdf-export-stage .cell-swara .swara-note {
+.pdf-export-stage .cell-swara .swara-note,
+.pdf-export-mode .cell-swara .swara-rest,
+.pdf-export-stage .cell-swara .swara-rest {
   margin: 0 0.03em !important;
 }
 
 .pdf-export-mode .cell-swara .swara-note + .swara-note,
-.pdf-export-stage .cell-swara .swara-note + .swara-note {
+.pdf-export-stage .cell-swara .swara-note + .swara-note,
+.pdf-export-mode .cell-swara .swara-note + .swara-rest,
+.pdf-export-stage .cell-swara .swara-note + .swara-rest,
+.pdf-export-mode .cell-swara .swara-rest + .swara-note,
+.pdf-export-stage .cell-swara .swara-rest + .swara-note,
+.pdf-export-mode .cell-swara .swara-rest + .swara-rest,
+.pdf-export-stage .cell-swara .swara-rest + .swara-rest {
   margin-left: 0.06em !important;
+}
+
+/* Auto-fit mode: keep dense beats on a single crisp line while JS scales overflowing cells */
+.pdf-auto-fit .cell-swara,
+.pdf-auto-fit .cell-lyric {
+  white-space: pre !important;
+  overflow: visible !important;
+}
+
+/* Borderless / Grid-free classic Bhatkhande mode (keeps clean vibhag bars only) */
+.pdf-no-grid-borders .avartan-grid {
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+.pdf-no-grid-borders .beat-cell {
+  border-right: none !important;
+  background: transparent !important;
+}
+
+.pdf-no-grid-borders .beat-cell.vibhag-start {
+  border-left: 1.5px solid #181310 !important;
+}
+
+.pdf-no-grid-borders .beat-cell:first-child {
+  border-left: none !important;
+}
+
+.pdf-no-grid-borders .cell-num {
+  background: transparent !important;
+  border-bottom: none !important;
+}
+
+.pdf-no-grid-borders .cell-symbol {
+  background: transparent !important;
+  border-top: none !important;
+}
+
+.pdf-no-grid-borders .cell-theka {
+  background: transparent !important;
+  border-top: none !important;
+}
+
+.pdf-no-grid-borders .freeform-line {
+  border: none !important;
+  background: transparent !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+.pdf-no-grid-borders .section-header {
+  border-bottom: none !important;
+}
+
+/* Page break after metadata block (native Print / Vector PDF) */
+.pdf-break-after-meta .meta-bar {
+  break-after: page !important;
+  page-break-after: always !important;
 }
 
 .pdf-export-mode input,

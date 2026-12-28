@@ -548,7 +548,7 @@ describe('builtin-pdf plugin', () => {
     sheet.append(titleInput, titlePrint, secGroup, delBtn, cell);
 
     const stage = buildPdfExportStage(sheet);
-    expect(stage.className).toBe('pdf-export-stage');
+    expect(stage.classList.contains('pdf-export-stage')).toBe(true);
     expect(stage.style.width).toBe('794px');
     const landscapeStage = buildPdfExportStage(sheet, {
       paperSize: 'a4',
@@ -565,8 +565,16 @@ describe('builtin-pdf plugin', () => {
       footerText: 'Swarlipi Studio',
       imageFormat: 'png',
       language: 'en',
+      showGridBorders: false,
+      showAlaap: false,
+      pageBreakAfterMeta: true,
+      autoFitNotes: true,
     });
     expect(landscapeStage.style.width).toBe('1050px');
+    expect(landscapeStage.classList.contains('pdf-no-grid-borders')).toBe(true);
+    expect(landscapeStage.classList.contains('pdf-auto-fit')).toBe(true);
+    expect(stage.classList.contains('pdf-no-grid-borders')).toBe(false);
+    expect(stage.classList.contains('pdf-auto-fit')).toBe(true);
     expect(stage.querySelector('.meta-title-print')?.textContent).toBe('Raga Yaman Bandish');
     expect(stage.querySelectorAll('.section-title-print')).toHaveLength(1);
     expect(stage.querySelector('.section-title-print')?.textContent).toBe('स्थायी');
