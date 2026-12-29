@@ -190,7 +190,7 @@ export class GridView {
   }
 
   private buildAddSectionBar(): HTMLElement {
-    const presetButtons = SECTION_PRESETS.map((preset) =>
+    const presetButtons = SECTION_PRESETS.filter((preset) => !preset.pinnedTop).map((preset) =>
       el('button', {
         type: 'button',
         className: 'btn btn-secondary btn-sm',
