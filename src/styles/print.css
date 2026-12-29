@@ -407,8 +407,16 @@
 
 .pdf-export-mode .freeform-line,
 .pdf-export-stage .freeform-line {
-  min-height: 2.9rem !important;
-  padding: 0.85em 12px 0.65em !important;
+  min-height: 2rem !important;
+  padding: 0.4em 10px 0.35em !important;
+  line-height: 1.45 !important;
+}
+
+.pdf-export-mode .freeform-line + .cell-lyric,
+.pdf-export-stage .freeform-line + .cell-lyric {
+  min-height: 0 !important;
+  padding: 0.05rem 10px 0.12rem !important;
+  text-align: left !important;
 }
 
 .pdf-export-mode .section-title-print,
