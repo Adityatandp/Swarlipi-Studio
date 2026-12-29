@@ -164,7 +164,28 @@ export class GridView {
       }
     });
 
-    this.pinnedTopElement.hidden = pinnedIndices.size === 0;
+    if (pinnedIndices.size === 0) {
+      const swarVistarPreset = SECTION_PRESETS.find((p) => p.id === 'swar-vistar');
+      if (swarVistarPreset) {
+        this.pinnedTopElement.appendChild(
+          el('div', {
+            className: 'swar-vistar-restore-bar no-print',
+            children: [
+              el('button', {
+                type: 'button',
+                className: 'btn btn-ghost btn-sm swar-vistar-restore-btn',
+                dataset: { restorePreset: 'swar-vistar' },
+                on: { click: () => this.addSection(swarVistarPreset) },
+                children: [icon('plus', { size: 13 }), `Add ${swarVistarPreset.label}`],
+              }),
+            ],
+          }),
+        );
+      }
+      this.pinnedTopElement.hidden = false;
+    } else {
+      this.pinnedTopElement.hidden = false;
+    }
     this.legendContainer.hidden = !showLegend;
   }
 
