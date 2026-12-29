@@ -32,10 +32,17 @@ export interface SectionPreset {
   readonly label: string;
   readonly mode: SectionMode;
   readonly numbered?: boolean;
+  readonly pinnedTop?: boolean;
+}
+
+export function isSwarVistarSection(section: SectionNode): boolean {
+  if (section.meta?.['pinnedTop'] === true) return true;
+  if (section.mode !== 'freeform') return false;
+  return /स्वर विस्तार|swar vistar/i.test(section.title);
 }
 
 export const SECTION_PRESETS: readonly SectionPreset[] = [
-  { id: 'alaap', label: 'आलाप / स्वर विस्तार (Alaap / Swar Vistar)', mode: 'freeform' },
+  { id: 'swar-vistar', label: 'स्वर विस्तार (Swar Vistar)', mode: 'freeform', pinnedTop: true },
   { id: 'palta', label: 'पलटा (Palta)', mode: 'freeform' },
   { id: 'sthayi', label: 'स्थायी (Sthayi)', mode: 'metered' },
   { id: 'antara', label: 'अंतरा (Antara)', mode: 'metered' },
@@ -86,6 +93,7 @@ function shortSectionName(title: string): string {
  */
 export class GridView {
   readonly element: HTMLElement;
+  readonly pinnedTopElement: HTMLElement;
   private readonly sectionsContainer: HTMLElement;
   private readonly addSectionBar: HTMLElement;
   private readonly legendContainer: HTMLElement;
@@ -103,6 +111,10 @@ export class GridView {
     this.toast = options.toast;
     this.onConfirmDeleteSection = options.onConfirmDeleteSection;
 
+    this.pinnedTopElement = el('div', {
+      className: 'pinned-swar-vistar-container sections-container',
+      hidden: true,
+    });
     this.sectionsContainer = el('div', { className: 'sections-container' });
     this.addSectionBar = this.buildAddSectionBar();
     this.legendContainer = this.buildNotationLegend();
@@ -122,12 +134,37 @@ export class GridView {
     const split16 = Boolean(doc.preferences?.compactSplit16);
     const showLegend = doc.preferences?.showNotationLegend !== false;
 
+    clearNode(this.pinnedTopElement);
     clearNode(this.sectionsContainer);
+
+    const pinnedIndices = new Set<number>();
+    doc.sections.forEach((section, idx) => {
+      if (isSwarVistarSection(section)) {
+        pinnedIndices.add(idx);
+      }
+    });
+    const firstNonPinnedIdx = doc.sections.findIndex((_, idx) => !pinnedIndices.has(idx));
+
     doc.sections.forEach((section, secIndex) => {
-      const sectionEl = this.renderSection(section, secIndex, doc, taal, showTheka, split16);
-      this.sectionsContainer.appendChild(sectionEl);
+      const isPinned = pinnedIndices.has(secIndex);
+      const sectionEl = this.renderSection(
+        section,
+        secIndex,
+        doc,
+        taal,
+        showTheka,
+        split16,
+        isPinned,
+        secIndex === firstNonPinnedIdx,
+      );
+      if (isPinned) {
+        this.pinnedTopElement.appendChild(sectionEl);
+      } else {
+        this.sectionsContainer.appendChild(sectionEl);
+      }
     });
 
+    this.pinnedTopElement.hidden = pinnedIndices.size === 0;
     this.legendContainer.hidden = !showLegend;
   }
 
@@ -194,6 +231,8 @@ export class GridView {
     taal: TaalDefinition,
     showTheka: boolean,
     split16: boolean,
+    isPinned = false,
+    isFirstNonPinned = false,
   ): HTMLElement {
     const titleLabel = shortSectionName(section.title);
 
@@ -263,8 +302,8 @@ export class GridView {
             el('button', {
               type: 'button',
               className: 'btn btn-ghost btn-icon btn-sm',
-              title: 'Move section up',
-              disabled: secIndex === 0,
+              title: isPinned ? 'Swar Vistar is fixed below Raga details' : 'Move section up',
+              disabled: isPinned || isFirstNonPinned || secIndex === 0,
               attrs: { 'aria-label': `Move ${titleLabel} section up` },
               on: { click: () => this.moveSection(section.id, -1) },
               children: [icon('arrowUp', { size: 14 })],
@@ -272,8 +311,8 @@ export class GridView {
             el('button', {
               type: 'button',
               className: 'btn btn-ghost btn-icon btn-sm',
-              title: 'Move section down',
-              disabled: secIndex === doc.sections.length - 1,
+              title: isPinned ? 'Swar Vistar is fixed below Raga details' : 'Move section down',
+              disabled: isPinned || secIndex === doc.sections.length - 1,
               attrs: { 'aria-label': `Move ${titleLabel} section down` },
               on: { click: () => this.moveSection(section.id, 1) },
               children: [icon('arrowDown', { size: 14 })],
@@ -697,9 +736,16 @@ export class GridView {
     if (preset.numbered) {
       nextSec.meta = { ...nextSec.meta, numbered: true };
     }
+    if (preset.pinnedTop) {
+      nextSec.meta = { ...nextSec.meta, pinnedTop: true };
+    }
     this.store.dispatch(
       (next) => {
-        next.sections.push(nextSec);
+        if (preset.pinnedTop) {
+          next.sections.unshift(nextSec);
+        } else {
+          next.sections.push(nextSec);
+        }
         next.meta.updatedAt = new Date().toISOString();
         return next;
       },
@@ -714,9 +760,14 @@ export class GridView {
         const idx = doc.sections.findIndex((s) => s.id === sectionId);
         const target = idx + delta;
         if (idx === -1 || target < 0 || target >= doc.sections.length) return doc;
+        const moving = doc.sections[idx];
+        const displaced = doc.sections[target];
+        if (!moving || !displaced) return doc;
+        if (isSwarVistarSection(moving) || isSwarVistarSection(displaced)) return doc;
         const [item] = doc.sections.splice(idx, 1);
         if (item) {
           doc.sections.splice(target, 0, item);
+          doc.meta.updatedAt = new Date().toISOString();
         }
         return doc;
       },

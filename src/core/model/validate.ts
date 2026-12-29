@@ -460,6 +460,7 @@ function validateMeta(
     }
   }
   const optionalStringKeys = [
+    'compositionTitle',
     'thaat',
     'aaroh',
     'avaroh',

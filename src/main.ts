@@ -268,7 +268,12 @@ export function createStudioApp(
 
   const sheetPaper = el('article', {
     className: 'sheet-paper',
-    children: [metadataBar.element, gridView.element],
+    children: [
+      metadataBar.element,
+      gridView.pinnedTopElement,
+      metadataBar.compositionHeaderElement,
+      gridView.element,
+    ],
   });
   sheetRoot = sheetPaper;
 

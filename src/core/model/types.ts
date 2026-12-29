@@ -118,6 +118,7 @@ export type MetaSwaraAstKey = 'aarohAst' | 'avarohAst' | 'pakadAst' | 'vadiAst' 
 
 export interface DocumentMeta {
   title: string;
+  compositionTitle?: string;
   raga: string;
   laya: string;
   composer: string;

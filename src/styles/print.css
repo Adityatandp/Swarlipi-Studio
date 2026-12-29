@@ -303,6 +303,40 @@
   margin-bottom: 0.25rem;
 }
 
+.pdf-export-mode .meta-composition-title-print,
+.pdf-export-stage .meta-composition-title-print {
+  font-family: var(--font-deva);
+  font-size: 1.12rem !important;
+  font-weight: 700 !important;
+  line-height: 1.22 !important;
+  color: #6e1b28 !important;
+  text-align: center;
+  margin-bottom: 0.25rem;
+}
+
+.pdf-export-mode .meta-composition-title-print:empty,
+.pdf-export-stage .meta-composition-title-print:empty {
+  display: none !important;
+}
+
+.pdf-export-mode .metadata-raga-panel,
+.pdf-export-stage .metadata-raga-panel {
+  margin-bottom: 0.45rem !important;
+}
+
+.pdf-export-mode .pinned-swar-vistar-container,
+.pdf-export-stage .pinned-swar-vistar-container {
+  margin-bottom: 0.55rem !important;
+}
+
+.pdf-export-mode .metadata-composition-panel,
+.pdf-export-stage .metadata-composition-panel {
+  margin-top: 0.25rem !important;
+  margin-bottom: 0.5rem !important;
+  padding-top: 0.35rem !important;
+  border-top: 1px solid #c9bfb2 !important;
+}
+
 .pdf-export-mode .meta-bar,
 .pdf-export-stage .meta-bar {
   margin-bottom: 0.5rem !important;
@@ -314,6 +348,12 @@
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   gap: 0.28rem 0.7rem !important;
+}
+
+.pdf-export-mode .meta-grid-composition,
+.pdf-export-stage .meta-grid-composition {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 0.24rem 0.55rem !important;
 }
 
 .pdf-export-mode .meta-details,

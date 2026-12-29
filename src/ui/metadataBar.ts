@@ -58,6 +58,7 @@ type StringMetaKey = Exclude<
  */
 export class MetadataBar {
   readonly element: HTMLElement;
+  readonly compositionHeaderElement: HTMLElement;
 
   private readonly store: DocumentStore;
   private readonly taals: TaalRegistry;
@@ -67,6 +68,8 @@ export class MetadataBar {
 
   private readonly titleInput: HTMLInputElement;
   private readonly titlePrint: HTMLElement;
+  private readonly compositionTitleInput: HTMLInputElement;
+  private readonly compositionTitlePrint: HTMLElement;
   private readonly taalSelect: HTMLSelectElement;
   private readonly taalPrint: HTMLElement;
   private readonly rupakHint: HTMLElement;
@@ -91,18 +94,18 @@ export class MetadataBar {
     this.toast = options.toast;
     this.cellController = options.cellController;
 
-    // Title row
+    // Block 1 — Raga Name / Sheet Title row
     const titleLabel = el('label', {
       htmlFor: 'metaTitle',
       className: 'sr-only',
-      text: 'Composition title',
+      text: 'Raga name / sheet title',
     });
     this.titleInput = el('input', {
       id: 'metaTitle',
       type: 'text',
       className: 'meta-title-input meta-control-interactive',
       lang: 'hi',
-      placeholder: 'Untitled Bandish / Composition…',
+      placeholder: 'Raga Name / Title (e.g. राग यमन)…',
       on: {
         input: () => this.updateStringMeta('title', this.titleInput.value),
         blur: () => this.store.flushHistoryGroup(),
@@ -114,6 +117,30 @@ export class MetadataBar {
     });
     this.stringInputs.set('title', this.titleInput);
     this.stringPrints.set('title', this.titlePrint);
+
+    // Block 2 — Bandish / Composition Title row
+    const compTitleLabel = el('label', {
+      htmlFor: 'metaCompositionTitle',
+      className: 'sr-only',
+      text: 'Bandish or composition title',
+    });
+    this.compositionTitleInput = el('input', {
+      id: 'metaCompositionTitle',
+      type: 'text',
+      className: 'meta-composition-title-input meta-control-interactive',
+      lang: 'hi',
+      placeholder: 'Bandish / Composition Title (e.g. एरी आली पिया बिन)…',
+      on: {
+        input: () => this.updateStringMeta('compositionTitle', this.compositionTitleInput.value),
+        blur: () => this.store.flushHistoryGroup(),
+      },
+    });
+    this.compositionTitlePrint = el('h2', {
+      className: 'meta-value-print print-only meta-composition-title-print',
+      lang: 'hi',
+    });
+    this.stringInputs.set('compositionTitle', this.compositionTitleInput);
+    this.stringPrints.set('compositionTitle', this.compositionTitlePrint);
 
     // Core grid fields
     const ragaField = this.buildTextField(
@@ -361,6 +388,7 @@ export class MetadataBar {
       el('div', {
         className: 'meta-grid meta-grid-wide',
         children: [
+          ragaField,
           this.buildTextField('metaThaat', 'Thaat', 'thaat', 'e.g. Kalyan'),
           this.buildTextField('metaSamay', 'Samay (Time)', 'samay', 'e.g. 1st Prahar of night'),
           this.buildSwaraMetaField('metaVadi', 'Vadi', 'vadi', 'e.g. ग'),
@@ -390,24 +418,46 @@ export class MetadataBar {
       }),
     );
 
+    // Block 1 — Top Raga Header & collapsible Raga Details (toggle directly above panel!)
     this.element = el('section', {
-      className: 'metadata-panel',
-      attrs: { 'aria-label': 'Composition metadata' },
+      className: 'metadata-panel metadata-raga-panel',
+      attrs: { 'aria-label': 'Raga details' },
       children: [
         el('div', {
           className: 'meta-title-row',
           children: [titleLabel, this.titleInput, this.titlePrint],
         }),
         el('div', {
-          className: 'meta-grid',
-          children: [ragaField, taalField, layaField, composerField, formField, bpmField],
+          className: 'meta-details-section',
+          children: [
+            el('div', {
+              className: 'meta-actions-row',
+              children: [this.detailsToggle],
+            }),
+            this.detailsPanel,
+          ],
+        }),
+      ],
+    });
+
+    // Block 2 — Bandish / Composition Title & Performance Header (sits right above Sthayi grid)
+    this.compositionHeaderElement = el('section', {
+      className: 'metadata-panel metadata-composition-panel pdf-protect',
+      attrs: { 'aria-label': 'Bandish and composition details' },
+      children: [
+        el('div', {
+          className: 'meta-composition-title-row',
+          children: [compTitleLabel, this.compositionTitleInput, this.compositionTitlePrint],
+        }),
+        el('div', {
+          className: 'meta-grid meta-grid-composition',
+          children: [taalField, layaField, formField, bpmField, composerField],
         }),
         this.rupakHint,
         el('div', {
-          className: 'meta-actions-row',
-          children: [this.detailsToggle, prefsBar],
+          className: 'meta-prefs-row no-print',
+          children: [prefsBar],
         }),
-        this.detailsPanel,
       ],
     });
   }

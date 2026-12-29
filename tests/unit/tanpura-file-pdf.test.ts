@@ -627,6 +627,8 @@ describe('builtin-pdf plugin', () => {
   it('keeps Palta freeform sections when showAlaap is false and uses updated SECTION_PRESETS', async () => {
     const { SECTION_PRESETS } = await import('../../src/editor/gridView');
     const presetIds = SECTION_PRESETS.map((p) => p.id);
+    expect(presetIds).toContain('swar-vistar');
+    expect(SECTION_PRESETS.find((p) => p.id === 'swar-vistar')?.pinnedTop).toBe(true);
     expect(presetIds).toContain('palta');
     expect(presetIds).toContain('alaap-taal');
     expect(SECTION_PRESETS.find((p) => p.id === 'alaap-taal')?.numbered).toBe(true);
