@@ -124,13 +124,13 @@
 
 /* Adaptive BOTTOM clearance for swara row based on actual content */
 .pdf-export-stage .avartan-wrapper.has-bottom-marks .cell-swara {
-  padding-bottom: 0.68em !important;
+  padding-bottom: 0.78em !important;
 }
 .pdf-export-stage .avartan-wrapper.has-bottom-group .cell-swara {
-  padding-bottom: 0.95em !important;
+  padding-bottom: 1.2em !important;
 }
 .pdf-export-stage .avartan-wrapper.has-nested-group .cell-swara {
-  padding-bottom: 1.25em !important;
+  padding-bottom: 1.4em !important;
 }
 
 .pdf-export-mode .cell-lyric,
@@ -295,6 +295,7 @@
 
 .pdf-export-mode .meta-title-print,
 .pdf-export-stage .meta-title-print {
+  width: 100%;
   font-family: var(--font-deva);
   font-size: 1.28rem !important;
   font-weight: 700 !important;
@@ -306,6 +307,7 @@
 
 .pdf-export-mode .meta-composition-title-print,
 .pdf-export-stage .meta-composition-title-print {
+  width: 100%;
   font-family: var(--font-deva);
   font-size: 1.08rem !important;
   font-weight: 700 !important;

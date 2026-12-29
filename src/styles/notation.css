@@ -29,6 +29,7 @@
   position: relative;
   width: max-content;
   min-width: 100%;
+  padding-right: 5px;
 }
 
 /* Numbered left gutter for Taal-based (metered) Aalap rows */

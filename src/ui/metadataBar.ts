@@ -390,7 +390,14 @@ export class MetadataBar {
         children: [
           ragaField,
           this.buildTextField('metaThaat', 'Thaat', 'thaat', 'e.g. Kalyan'),
-          this.buildTextField('metaSamay', 'Samay (Time)', 'samay', 'e.g. 1st Prahar of night'),
+          this.buildTextField(
+            'metaSamay',
+            'Samay (Time)',
+            'samay',
+            'e.g. 1st Prahar of night',
+            false,
+            'meta-field-span-2',
+          ),
           this.buildSwaraMetaField('metaVadi', 'Vadi', 'vadi', 'e.g. ग'),
           this.buildSwaraMetaField('metaSamvadi', 'Samvadi', 'samvadi', 'e.g. नि'),
           this.buildSwaraMetaField(
@@ -412,7 +419,7 @@ export class MetadataBar {
             'Pakad',
             'pakad',
             'e.g. नि़ रे ग, म॑ प, ग रे, नि़ रे सा',
-            'meta-field-span-4',
+            'meta-field-span-2',
           ),
         ],
       }),

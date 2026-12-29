@@ -184,23 +184,23 @@ function drawOverlayPaths(
       const x2 = endRect.left - wrapperRect.left + endRect.width * 0.58;
       const midX = (x1 + x2) / 2;
       const laneStep = Math.max(4.5, cellFontSize * 0.38);
-      const arcHeight = Math.min(
-        cellFontSize * 0.9,
-        Math.max(cellFontSize * 0.42, Math.abs(x2 - x1) * 0.055),
-      );
+      const isSwaraGroup = group.kind === 'group' && group.field === 'swaras';
+      const arcHeight = isSwaraGroup
+        ? Math.min(cellFontSize * 0.35, Math.max(cellFontSize * 0.18, Math.abs(x2 - x1) * 0.025))
+        : Math.min(cellFontSize * 0.9, Math.max(cellFontSize * 0.42, Math.abs(x2 - x1) * 0.055));
 
       let yBase: number;
       let yCtrl: number;
       if (group.kind === 'meend') {
         yBase = Math.max(
           8,
-          startRect.top - wrapperRect.top + (group.field === 'lyric' ? 4 : 9) - lane * laneStep,
+          startRect.top - wrapperRect.top + (group.field === 'lyric' ? 3 : 6) - lane * laneStep,
         );
         yCtrl = Math.max(2, yBase - arcHeight);
       } else {
         yBase = Math.min(
           wrapperRect.height - 4,
-          startRect.bottom - wrapperRect.top - (group.field === 'lyric' ? 4 : 6) + lane * laneStep,
+          startRect.bottom - wrapperRect.top - (group.field === 'lyric' ? 3 : 7) + lane * laneStep,
         );
         yCtrl = Math.min(wrapperRect.height - 2, yBase + arcHeight);
       }

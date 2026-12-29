@@ -348,9 +348,12 @@ function applyBeatsLayoutToClone(clone: HTMLElement, settings: PdfExportSettings
     const parentScroll = singleWrapper.parentElement;
     if (!parentScroll) return;
 
-    const buildHalf = (startIdx: number, endIdx: number): HTMLElement => {
+    const hasKhandEnd = singleWrapper.classList.contains('has-khand-end');
+    const buildHalf = (startIdx: number, endIdx: number, isFinalHalf: boolean): HTMLElement => {
       const halfScroll = el('div', { className: 'avartan-scroll' });
-      const halfWrapper = el('div', { className: 'avartan-wrapper' });
+      const halfWrapper = el('div', {
+        className: hasKhandEnd && isFinalHalf ? 'avartan-wrapper has-khand-end' : 'avartan-wrapper',
+      });
       const halfGrid = el('div', { className: 'avartan-grid' });
       for (let i = startIdx; i < endIdx; i += 1) {
         const cell = cells[i];
@@ -376,7 +379,10 @@ function applyBeatsLayoutToClone(clone: HTMLElement, settings: PdfExportSettings
 
     const splitWrap = el('div', {
       className: 'avartan-split',
-      children: [buildHalf(0, firstHalfCount), buildHalf(firstHalfCount, cells.length)],
+      children: [
+        buildHalf(0, firstHalfCount, false),
+        buildHalf(firstHalfCount, cells.length, true),
+      ],
     });
     parentScroll.replaceWith(splitWrap);
   });
@@ -682,7 +688,16 @@ export interface PdfExportDependencies {
     new (options: { orientation: PdfOrientation; unit: 'mm'; format: PdfPaperSize }) => {
       internal: { pageSize: { getWidth(): number; getHeight(): number } };
       addPage(): void;
-      addImage(imageData: string, format: string, x: number, y: number, w: number, h: number): void;
+      addImage(
+        imageData: string,
+        format: string,
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        alias?: string,
+        compression?: string,
+      ): void;
       setFontSize(size: number): void;
       setTextColor(r: number, g: number, b: number): void;
       text(
@@ -853,6 +868,8 @@ export async function exportSheetToPdf(
         contentTopMm,
         geo.contentWidthMm,
         renderedHeightMm,
+        undefined,
+        'FAST',
       );
 
       // Footer stamped safely inside bottom margin
