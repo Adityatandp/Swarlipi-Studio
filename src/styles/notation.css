@@ -310,11 +310,27 @@
   outline: none;
 }
 
+.freeform-line:empty::before {
+  content: attr(data-placeholder);
+  color: var(--ink-placeholder);
+  font-weight: 400;
+  pointer-events: none;
+}
+
 .freeform-line + .cell-lyric {
-  min-height: 1.65rem;
-  padding: 0.12rem 0.75rem 0.2rem;
+  min-height: 1.35rem;
+  padding: 0.08rem 0.75rem 0.16rem;
   font-size: 0.9rem;
   text-align: left;
+}
+
+.freeform-line + .cell-lyric:empty::before {
+  content: '';
+}
+
+.freeform-line + .cell-lyric:focus:empty::before {
+  content: 'Optional lyrics / bol…';
+  color: var(--ink-placeholder);
 }
 
 .freeform-line.selected {

@@ -92,7 +92,7 @@
 
 .pdf-export-mode .cell-num,
 .pdf-export-stage .cell-num {
-  font-size: 0.58rem !important;
+  font-size: calc(0.58rem * var(--pdf-font-scale, 1)) !important;
   min-height: 1.05rem !important;
   padding: 0.05rem 2px !important;
 }
@@ -104,7 +104,7 @@
 
 .pdf-export-mode .cell-swara,
 .pdf-export-stage .cell-swara {
-  font-size: 0.98rem;
+  font-size: calc(0.98rem * var(--pdf-font-scale, 1));
   min-height: 0 !important;
   line-height: 1.4 !important;
   padding: 0.45em 3px 0.38em !important;
@@ -135,7 +135,7 @@
 
 .pdf-export-mode .cell-lyric,
 .pdf-export-stage .cell-lyric {
-  font-size: 0.86rem;
+  font-size: calc(0.86rem * var(--pdf-font-scale, 1));
   flex: 0 0 auto !important;
   min-height: 1.1rem !important;
   line-height: 1.25 !important;
@@ -156,14 +156,14 @@
 
 .pdf-export-mode .cell-symbol,
 .pdf-export-stage .cell-symbol {
-  font-size: 0.68rem !important;
+  font-size: calc(0.68rem * var(--pdf-font-scale, 1)) !important;
   min-height: 1.08rem !important;
   padding: 0.05rem 2px !important;
 }
 
 .pdf-export-mode .cell-theka,
 .pdf-export-stage .cell-theka {
-  font-size: 0.56rem !important;
+  font-size: calc(0.56rem * var(--pdf-font-scale, 1)) !important;
   min-height: 1rem !important;
   padding: 0.04rem 2px !important;
 }
@@ -244,6 +244,7 @@
 }
 
 /* Page break after metadata block (native Print / Vector PDF) */
+.pdf-break-after-meta .metadata-composition-panel,
 .pdf-break-after-meta .meta-bar {
   break-after: page !important;
   page-break-after: always !important;
@@ -541,10 +542,11 @@
     opacity: 0.8;
   }
 
-  /* Flatten form inputs & hide select dropdown arrows */
+  /* Flatten form inputs, contenteditable swara fields & hide select dropdown arrows */
   input,
   select,
-  textarea {
+  textarea,
+  .meta-swara-input {
     border: none !important;
     background: transparent !important;
     box-shadow: none !important;
@@ -552,6 +554,65 @@
     -webkit-appearance: none !important;
     padding-left: 0 !important;
     padding-right: 0 !important;
+  }
+
+  .meta-swara-input {
+    min-height: 0 !important;
+    padding: 0.45em 0 0.35em !important;
+    font-size: 0.86rem !important;
+    line-height: 1.55 !important;
+  }
+
+  .meta-swara-input:empty::before {
+    content: '' !important;
+  }
+
+  .meta-composition-title-print {
+    font-family: var(--font-deva);
+    font-size: 1.12rem !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    color: #6e1b28 !important;
+    text-align: center;
+    margin-bottom: 0.14rem;
+  }
+
+  .meta-composition-title-print:empty {
+    display: none !important;
+  }
+
+  .metadata-panel,
+  .metadata-raga-panel {
+    margin-bottom: 0.25rem !important;
+    padding-bottom: 0.2rem !important;
+  }
+
+  .pinned-swar-vistar-container {
+    margin-bottom: 0.28rem !important;
+  }
+
+  .metadata-composition-panel {
+    margin-top: 0.12rem !important;
+    margin-bottom: 0.3rem !important;
+    padding-top: 0.22rem !important;
+    padding-bottom: 0.2rem !important;
+    border-top: 1px solid #c9bfb2 !important;
+  }
+
+  .meta-grid-composition {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 0.18rem 0.5rem !important;
+  }
+
+  .freeform-line {
+    min-height: 2rem !important;
+    padding: 0.4em 10px 0.35em !important;
+    line-height: 1.45 !important;
+  }
+
+  .freeform-line:empty::before,
+  .freeform-line + .cell-lyric:empty::before {
+    content: '' !important;
   }
 
   select::-ms-expand {
@@ -593,6 +654,9 @@
   }
 
   .cell-num {
+    font-size: 0.58rem !important;
+    min-height: 1.05rem !important;
+    padding: 0.05rem 2px !important;
     background: #f8f5f0 !important;
     color: #4a3f37 !important;
     border-bottom-color: #d8cfc3 !important;
@@ -601,11 +665,15 @@
   .cell-swara {
     color: #111111 !important;
     font-size: 0.98rem !important;
-    padding: 1.4em 3px 1.1em !important;
+    line-height: 1.4 !important;
+    padding: 0.8em 3px 0.6em !important;
   }
 
   .cell-lyric {
     color: #241c17 !important;
+    font-size: 0.86rem !important;
+    min-height: 1.1rem !important;
+    padding: 0.1rem 3px 0.16rem !important;
   }
 
   .cell-lyric:empty::before {
@@ -613,12 +681,18 @@
   }
 
   .cell-symbol {
+    font-size: 0.68rem !important;
+    min-height: 1.08rem !important;
+    padding: 0.05rem 2px !important;
     color: #6e1b28 !important;
     background: #f6efe6 !important;
     border-top-color: #cbbeb0 !important;
   }
 
   .cell-theka {
+    font-size: 0.56rem !important;
+    min-height: 1rem !important;
+    padding: 0.04rem 2px !important;
     background: #faf6f0 !important;
     color: #4a3f37 !important;
   }

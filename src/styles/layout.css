@@ -453,6 +453,11 @@
   border-radius: var(--radius-sm);
 }
 
+.meta-select {
+  padding-right: 1.75rem;
+  text-overflow: ellipsis;
+}
+
 .meta-input:focus,
 .meta-select:focus {
   outline: none;

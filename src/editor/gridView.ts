@@ -458,7 +458,10 @@ export class GridView {
         contenteditable: 'true',
         role: 'textbox',
         'aria-multiline': 'false',
-        'aria-label': `${secLabel}, Alaap line ${num}, swara`,
+        'aria-label': `${secLabel}, line ${num}, swara`,
+        'data-placeholder': isSwarVistarSection(section)
+          ? 'Write Swar Vistar notes here…'
+          : 'Write swaras here…',
         spellcheck: 'false',
         'data-section-id': section.id,
         'data-row-id': line.id,
@@ -748,6 +751,16 @@ export class GridView {
 
   private addSection(preset: SectionPreset): void {
     const doc = this.store.getState();
+    if (preset.pinnedTop) {
+      const existing = doc.sections.find((s) => isSwarVistarSection(s));
+      if (existing) {
+        const targetEl = this.pinnedTopElement.querySelector<HTMLElement>('.freeform-line');
+        targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetEl?.focus();
+        this.toast('Swar Vistar is already above Bandish — use + Add Line to expand it.', 'info');
+        return;
+      }
+    }
     const taal = resolveActiveTaal(doc, this.taals);
     const nextSec = createSection(preset.label, taal.beats, {
       mode: preset.mode,

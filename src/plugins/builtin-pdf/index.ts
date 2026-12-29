@@ -407,14 +407,21 @@ export function buildPdfExportStage(
   const clone = sourceSheet.cloneNode(true) as HTMLElement;
 
   if (settings.fontScale !== 100) {
-    clone.style.fontSize = `${settings.fontScale}%`;
+    const scaleFactor = settings.fontScale / 100;
+    stage.style.setProperty('--pdf-font-scale', String(scaleFactor));
+    clone.style.setProperty('--pdf-font-scale', String(scaleFactor));
   }
 
-  // Sync live title value into the cloned `.meta-title-print` mirror.
+  // Sync live title values into the cloned print mirrors.
   const liveTitle = sourceSheet.querySelector<HTMLInputElement>('#metaTitle');
   const cloneTitlePrint = clone.querySelector<HTMLElement>('.meta-title-print');
   if (liveTitle && cloneTitlePrint) {
     cloneTitlePrint.textContent = liveTitle.value;
+  }
+  const liveCompTitle = sourceSheet.querySelector<HTMLInputElement>('#metaCompositionTitle');
+  const cloneCompTitlePrint = clone.querySelector<HTMLElement>('.meta-composition-title-print');
+  if (liveCompTitle && cloneCompTitlePrint) {
+    cloneCompTitlePrint.textContent = liveCompTitle.value;
   }
 
   // Sync section title mirrors cleanly without duplicating `.section-title-print`.
@@ -479,7 +486,7 @@ export function buildPdfExportStage(
 
   // Apply consistent language for metadata labels & section mode badges
   clone.querySelectorAll<HTMLLabelElement>('.meta-label').forEach((label) => {
-    const forId = label.getAttribute('for');
+    const forId = label.getAttribute('for') ?? label.id.replace(/Label$/, '');
     if (!forId) return;
     const localized = formatPdfMetaLabel(forId, settings.language);
     if (localized) {
@@ -742,10 +749,13 @@ export async function exportSheetToPdf(
 
     const getForcedBreaks = (root: HTMLElement): number[] => {
       if (!settings.pageBreakAfterMeta) return [];
-      const metaBar = root.querySelector<HTMLElement>('.meta-bar');
-      if (!metaBar) return [];
+      const metaBlock =
+        root.querySelector<HTMLElement>('.metadata-composition-panel') ??
+        root.querySelector<HTMLElement>('.metadata-raga-panel') ??
+        root.querySelector<HTMLElement>('.meta-bar');
+      if (!metaBlock) return [];
       const rootTop = root.getBoundingClientRect().top;
-      const metaBottom = metaBar.getBoundingClientRect().bottom - rootTop;
+      const metaBottom = metaBlock.getBoundingClientRect().bottom - rootTop;
       return metaBottom > 10 ? [metaBottom + 4] : [];
     };
 

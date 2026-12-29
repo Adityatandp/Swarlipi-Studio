@@ -105,7 +105,7 @@ export class MetadataBar {
       type: 'text',
       className: 'meta-title-input meta-control-interactive',
       lang: 'hi',
-      placeholder: 'Raga Name / Title (e.g. राग यमन)…',
+      placeholder: 'Raga Name / Title…',
       on: {
         input: () => this.updateStringMeta('title', this.titleInput.value),
         blur: () => this.store.flushHistoryGroup(),
@@ -129,7 +129,7 @@ export class MetadataBar {
       type: 'text',
       className: 'meta-composition-title-input meta-control-interactive',
       lang: 'hi',
-      placeholder: 'Bandish / Composition Title (e.g. एरी आली पिया बिन)…',
+      placeholder: 'Bandish / Composition Title…',
       on: {
         input: () => this.updateStringMeta('compositionTitle', this.compositionTitleInput.value),
         blur: () => this.store.flushHistoryGroup(),
@@ -547,6 +547,7 @@ export class MetadataBar {
     placeholder: string,
     extraClass?: string,
   ): HTMLElement {
+    const labelId = `${id}Label`;
     const editorEl = el('div', {
       id,
       className: 'meta-input meta-swara-input',
@@ -555,7 +556,7 @@ export class MetadataBar {
         contenteditable: 'true',
         role: 'textbox',
         'aria-multiline': 'false',
-        'aria-label': labelText,
+        'aria-labelledby': labelId,
         'data-placeholder': placeholder,
         'data-meta-key': key,
         spellcheck: 'false',
@@ -573,9 +574,17 @@ export class MetadataBar {
     }
     this.swaraMetaEditors.set(key, editorEl);
 
+    const labelEl = el('span', {
+      id: labelId,
+      className: 'meta-label',
+      text: labelText,
+      style: { cursor: 'pointer' },
+      on: { click: () => editorEl.focus() },
+    });
+
     return el('div', {
       className: extraClass ? `meta-field ${extraClass}` : 'meta-field',
-      children: [el('label', { htmlFor: id, className: 'meta-label', text: labelText }), editorEl],
+      children: [labelEl, editorEl],
     });
   }
 
