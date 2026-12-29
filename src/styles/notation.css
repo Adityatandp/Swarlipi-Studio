@@ -27,8 +27,8 @@
 
 .avartan-wrapper {
   position: relative;
-  min-width: 0;
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
 }
 
 /* Numbered left gutter for Taal-based (metered) Aalap rows */

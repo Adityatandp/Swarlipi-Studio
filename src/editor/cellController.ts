@@ -10,6 +10,7 @@ import {
   type CrossBeatMeend,
   type DocumentStore,
   type LyricInlineSpan,
+  type MetaSwaraAstKey,
   type OctaveOffset,
   type OrnamentId,
   type ScriptMode,
@@ -252,8 +253,7 @@ export class CellController {
     },
   ): SwarlipiDocument {
     if (desc.mode === 'meta' && desc.metaKey) {
-      const astKey = `${desc.metaKey}Ast` as
-        'aarohAst' | 'avarohAst' | 'pakadAst' | 'vadiAst' | 'samvadiAst';
+      const astKey = `${desc.metaKey}Ast` as MetaSwaraAstKey;
       const currentAst = doc.meta[astKey] ?? [];
       const currentText = doc.meta[desc.metaKey] ?? '';
       const updated = updater({ swaras: currentAst, lyric: currentText });

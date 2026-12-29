@@ -200,6 +200,10 @@
   background: transparent !important;
 }
 
+.pdf-no-grid-borders .avartan-wrapper.has-khand-end > .avartan-grid {
+  border-right: 1.5px solid #181310 !important;
+}
+
 .pdf-no-grid-borders .beat-cell {
   border-right: none !important;
   background: transparent !important;
@@ -308,7 +312,7 @@
 .pdf-export-mode .meta-grid,
 .pdf-export-stage .meta-grid {
   display: grid !important;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   gap: 0.28rem 0.7rem !important;
 }
 

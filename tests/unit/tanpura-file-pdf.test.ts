@@ -623,4 +623,59 @@ describe('builtin-pdf plugin', () => {
     expect(ctx.ui.toolbar.list().find((i) => i.id === 'pdf-controls')?.group).toBe('right');
     plugins.disposeAll(ctx);
   });
+
+  it('keeps Palta freeform sections when showAlaap is false and uses updated SECTION_PRESETS', async () => {
+    const { SECTION_PRESETS } = await import('../../src/editor/gridView');
+    const presetIds = SECTION_PRESETS.map((p) => p.id);
+    expect(presetIds).toContain('palta');
+    expect(presetIds).toContain('alaap-taal');
+    expect(SECTION_PRESETS.find((p) => p.id === 'alaap-taal')?.numbered).toBe(true);
+    for (const removed of ['sanchari', 'abhog', 'mukhda', 'toda', 'tihai', 'alankar']) {
+      expect(presetIds).not.toContain(removed);
+    }
+
+    const sheet = document.createElement('article');
+    sheet.className = 'sheet-paper';
+    const makeFreeformSection = (title: string, text: string) => {
+      const sec = document.createElement('section');
+      sec.className = 'section-block';
+      sec.dataset['sectionMode'] = 'freeform';
+      const titleEl = document.createElement('div');
+      titleEl.className = 'section-title-print';
+      titleEl.textContent = title;
+      const lineEl = document.createElement('div');
+      lineEl.className = 'freeform-line';
+      lineEl.textContent = text;
+      sec.append(titleEl, lineEl);
+      return sec;
+    };
+    sheet.append(
+      makeFreeformSection('आलाप / स्वर विस्तार (Alaap / Swar Vistar)', 'सा रे ग'),
+      makeFreeformSection('पलटा (Palta)', 'सा रे ग, रे ग म'),
+    );
+    const stage = buildPdfExportStage(sheet, {
+      paperSize: 'a4',
+      orientation: 'portrait',
+      margins: 'standard',
+      beatsLayout: 'auto',
+      fontScale: 100,
+      showDetails: true,
+      showLegend: true,
+      showTheka: true,
+      showPageNumbers: true,
+      showRunningHeader: true,
+      showFooter: true,
+      footerText: 'Swarlipi Studio',
+      imageFormat: 'png',
+      language: 'en',
+      showGridBorders: true,
+      showAlaap: false,
+      pageBreakAfterMeta: false,
+      autoFitNotes: true,
+    });
+    const titles = Array.from(stage.querySelectorAll('.section-title-print')).map(
+      (el) => el.textContent,
+    );
+    expect(titles).toEqual(['पलटा (Palta)']);
+  });
 });

@@ -215,4 +215,30 @@ describe('v1 HTML->AST Sanitizer, Strict Validator & Schema Migrations', () => {
     expect((result.data as Record<string, unknown>)['upgraded']).toBe(true);
     expect(result.warnings).toContain('Upgraded to v3');
   });
+
+  it('validates optional companion *Ast metadata swara arrays while keeping legacy strings intact', () => {
+    const taals = createTestTaalRegistry();
+    const doc = createBlankDocument();
+    doc.meta.aaroh = 'नि़ रे ग म॑ ध नि सां';
+    doc.meta.aarohAst = [
+      { kind: 'note', pitch: 'N', raw: 'नि', alteration: 'shuddha', octave: -1 },
+      { kind: 'text', value: ' ' },
+      { kind: 'note', pitch: 'M', raw: 'म', alteration: 'tivra', octave: 0 },
+    ];
+    doc.meta.vadiAst = [{ kind: 'note', pitch: 'G', raw: 'ग', alteration: 'shuddha', octave: 0 }];
+    doc.meta.keySa = 'C#'; // Deprecated UI field stays valid for legacy files
+
+    const validRes = parseDocumentJson(serializeDocument(doc), taals);
+    expect(validRes.ok).toBe(true);
+    if (validRes.ok) {
+      expect(validRes.doc.meta.aarohAst).toHaveLength(3);
+      expect(validRes.doc.meta.vadiAst).toHaveLength(1);
+      expect(validRes.doc.meta.keySa).toBe('C#');
+    }
+
+    // Invalid *Ast array should fail validation cleanly
+    const badAst = createBlankDocument();
+    (badAst.meta as unknown as Record<string, unknown>)['pakadAst'] = 'not-an-array';
+    expect(parseDocumentJson(JSON.stringify(badAst), taals).ok).toBe(false);
+  });
 });
