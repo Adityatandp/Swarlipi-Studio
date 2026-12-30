@@ -29,7 +29,6 @@
   position: relative;
   width: max-content;
   min-width: 100%;
-  padding-right: 5px;
 }
 
 /* Numbered left gutter for Taal-based (metered) Aalap rows */
@@ -57,27 +56,24 @@
   user-select: none;
 }
 
-/* Crisp Bhatkhande Khand / closing double barline (uses pseudo-element so html2canvas renders sharply) */
-.avartan-wrapper.has-khand-end {
-  padding-right: 5px;
-}
-
+/* Crisp equal-thickness Bhatkhande Khand / closing double barline inside beat 16 */
 .avartan-wrapper.has-khand-end > .avartan-grid {
   border-right: 1.5px solid var(--border-grid);
 }
 
-.avartan-wrapper.has-khand-end::after {
+.avartan-wrapper.has-khand-end > .avartan-grid::after {
   content: '';
   position: absolute;
   top: 0;
-  right: 0;
+  right: 3.5px;
   bottom: 0;
-  width: 2.5px;
+  width: 1.5px;
   background-color: var(--border-grid);
   pointer-events: none;
 }
 
 .avartan-grid {
+  position: relative;
   display: flex;
   flex-direction: row;
   align-items: stretch;
@@ -583,7 +579,7 @@
   .swara-note[data-octave='-1'],
   .swara-note[data-octave='-2']
 ) {
-  padding-bottom: 0.26em;
+  padding-bottom: 0.38em;
 }
 
 .swara-group:has(.swara-group) {

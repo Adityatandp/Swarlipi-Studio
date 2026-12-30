@@ -204,6 +204,12 @@
   border-right: 1.5px solid #181310 !important;
 }
 
+.pdf-no-grid-borders .avartan-wrapper.has-khand-end > .avartan-grid::after {
+  background-color: #181310 !important;
+  right: 3.5px !important;
+  width: 1.5px !important;
+}
+
 .pdf-no-grid-borders .beat-cell {
   border-right: none !important;
   background: transparent !important;
@@ -410,16 +416,36 @@
 
 .pdf-export-mode .freeform-line,
 .pdf-export-stage .freeform-line {
-  min-height: 2rem !important;
-  padding: 0.4em 10px 0.35em !important;
-  line-height: 1.45 !important;
+  min-height: 2.15rem !important;
+  padding: 0.42em 10px 0.52em !important;
+  line-height: 1.5 !important;
 }
 
 .pdf-export-mode .freeform-line + .cell-lyric,
 .pdf-export-stage .freeform-line + .cell-lyric {
   min-height: 0 !important;
-  padding: 0.05rem 10px 0.12rem !important;
+  margin-top: 0.16rem !important;
+  padding: 0.08rem 10px 0.14rem !important;
+  line-height: 1.35 !important;
   text-align: left !important;
+}
+
+/* Keep numbered Aalap rows flush with Sthayi/Antara/Taan grids by floating numbers in the left gutter */
+.pdf-export-mode .line-row-content.is-numbered-avartan,
+.pdf-export-stage .line-row-content.is-numbered-avartan {
+  position: relative !important;
+  gap: 0 !important;
+}
+
+.pdf-export-mode .line-row-content.is-numbered-avartan > .avartan-line-num,
+.pdf-export-stage .line-row-content.is-numbered-avartan > .avartan-line-num {
+  position: absolute !important;
+  left: -1.12rem !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 0.95rem !important;
+  font-size: 0.7rem !important;
+  text-align: right !important;
 }
 
 .pdf-export-mode .section-title-print,

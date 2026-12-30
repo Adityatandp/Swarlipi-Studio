@@ -277,7 +277,7 @@ const PDF_META_LABELS: Record<string, { en: string; hi: string }> = {
   metaThaat: { en: 'Thaat', hi: 'थाट' },
   metaVadi: { en: 'Vadi', hi: 'वादी' },
   metaSamvadi: { en: 'Samvadi', hi: 'संवादी' },
-  metaSamay: { en: 'Samay (Time)', hi: 'समय' },
+  metaSamay: { en: 'Time', hi: 'समय' },
   metaForm: { en: 'Form / Genre', hi: 'प्रकार' },
   metaKeySa: { en: 'Scale / Sa', hi: 'सप्तक / सा' },
   metaBpm: { en: 'BPM', hi: 'गति' },
