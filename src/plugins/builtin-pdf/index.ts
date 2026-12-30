@@ -186,9 +186,13 @@ export function renderPdfSliceToDataUrl(
     );
   }
 
-  return format === 'jpeg'
-    ? sliceCanvas.toDataURL('image/jpeg', quality)
-    : sliceCanvas.toDataURL('image/png');
+  const dataUrl =
+    format === 'jpeg'
+      ? sliceCanvas.toDataURL('image/jpeg', quality)
+      : sliceCanvas.toDataURL('image/png');
+  sliceCanvas.width = 0;
+  sliceCanvas.height = 0;
+  return dataUrl;
 }
 
 function parseOverlaySpans(wrapper: HTMLElement): AvartanOverlaySpans | null {
@@ -212,16 +216,24 @@ function clipSpanList(
   spans: readonly CrossBeatMeend[] | undefined,
   start: number,
   end: number,
-): CrossBeatMeend[] | undefined {
+): Array<CrossBeatMeend & { continuesLeft?: boolean; continuesRight?: boolean }> | undefined {
   if (!spans || spans.length === 0) return undefined;
   const clipped = spans
     .filter((s) => s.endBeat >= start && s.startBeat < end)
-    .map((s) => ({
-      ...s,
-      startBeat: Math.max(s.startBeat, start) - start,
-      endBeat: Math.min(s.endBeat, end - 1) - start,
-    }))
-    .filter((s) => s.endBeat > s.startBeat);
+    .map((s) => {
+      const startBeat = Math.max(s.startBeat, start) - start;
+      const endBeat = Math.min(s.endBeat, end - 1) - start;
+      const continuesLeft = s.startBeat < start;
+      const continuesRight = s.endBeat >= end;
+      return {
+        ...s,
+        startBeat,
+        endBeat,
+        ...(continuesLeft ? { continuesLeft: true } : {}),
+        ...(continuesRight ? { continuesRight: true } : {}),
+      };
+    })
+    .filter((s) => s.endBeat > s.startBeat || s.continuesLeft || s.continuesRight);
   return clipped.length > 0 ? clipped : undefined;
 }
 
@@ -596,6 +608,7 @@ function autoFitCellFonts(stage: HTMLElement): void {
     '.avartan-grid .cell-swara, .avartan-grid .cell-lyric',
   );
   cells.forEach((cell) => {
+    if (cell.dataset['autofitDone'] === '1') return;
     const available = cell.clientWidth - 4;
     if (available <= 10) return;
     if (cell.scrollWidth <= available) return;
@@ -609,6 +622,7 @@ function autoFitCellFonts(stage: HTMLElement): void {
 
     cell.style.fontSize = `${fittedPx.toFixed(1)}px`;
     cell.style.letterSpacing = fittedPx < 11 ? '-0.02em' : '';
+    cell.dataset['autofitDone'] = '1';
 
     // Last-resort safety: if still overflowing at min readable size, allow wrapping
     if (cell.scrollWidth > available + 2) {
@@ -659,14 +673,22 @@ function renderHeaderFooterStrip(
   ctx.font = `500 ${fontSizePx}px "Noto Sans Devanagari", "Inter", sans-serif`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = align;
-  ctx.fillText(text, align === 'right' ? canvas.width : 0, canvas.height / 2);
+  ctx.fillText(text, align === 'right' ? canvas.width : 0, canvas.height / 2, canvas.width);
+  const heightMm = canvas.height / pxPerMm;
+  const dataUrl = canvas.toDataURL('image/png');
+  canvas.width = 0;
+  canvas.height = 0;
   return {
-    dataUrl: canvas.toDataURL('image/png'),
-    heightMm: canvas.height / pxPerMm,
+    dataUrl,
+    heightMm,
   };
 }
 
-function buildRunningHeaderText(doc: SwarlipiDocument, language: PdfLanguage = 'en'): string {
+function buildRunningHeaderText(
+  doc: SwarlipiDocument,
+  language: PdfLanguage = 'en',
+  taalDisplayName?: string,
+): string {
   const parts: string[] = [];
   if (doc.meta.title.trim()) parts.push(doc.meta.title.trim());
   if (doc.meta.raga?.trim()) {
@@ -674,13 +696,15 @@ function buildRunningHeaderText(doc: SwarlipiDocument, language: PdfLanguage = '
     parts.push(`${prefix} ${doc.meta.raga.trim()}`);
   }
   if (doc.taal?.id?.trim()) {
-    const taalLabel = doc.taal.id.charAt(0).toUpperCase() + doc.taal.id.slice(1);
+    const rawName = taalDisplayName?.trim() || doc.taal.id;
+    const taalLabel = rawName.charAt(0).toUpperCase() + rawName.slice(1);
     parts.push(taalLabel);
   }
   return parts.join('  •  ');
 }
 
 export interface PdfExportDependencies {
+  taalDisplayName?: string;
   loadHtml2Canvas?: () => Promise<
     (element: HTMLElement, options?: Record<string, unknown>) => Promise<HTMLCanvasElement>
   >;
@@ -804,11 +828,12 @@ export async function exportSheetToPdf(
     });
 
     const pageHeightPx = (geo.contentHeightMm / geo.contentWidthMm) * containerWidth;
+    const safeProtectedAreas = protectedAreas.filter((a) => a.bottom - a.top <= pageHeightPx);
     const ranges = getPdfPageRanges(
       { width: canvas.width, height: canvas.height },
       containerWidth,
       pageHeightPx,
-      protectedAreas,
+      safeProtectedAreas,
       forcedBreaks,
     );
 
@@ -826,7 +851,7 @@ export async function exportSheetToPdf(
     const pageHeightMm = pdf.internal.pageSize.getHeight();
     const hasNonAscii = (s: string) => /[^\x20-\x7E]/.test(s);
     const headerText = settings.showRunningHeader
-      ? buildRunningHeaderText(doc, settings.language)
+      ? buildRunningHeaderText(doc, settings.language, deps.taalDisplayName)
       : '';
     const footerLabel = settings.showFooter ? settings.footerText.trim() : '';
 
@@ -958,15 +983,29 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
             applied.push('pdf-auto-fit');
           }
         }
+        let cleaned = false;
         const cleanup = () => {
+          if (cleaned) return;
+          cleaned = true;
+          if (typeof window !== 'undefined') {
+            window.removeEventListener('afterprint', cleanup);
+            window.removeEventListener('focus', cleanup);
+          }
           if (sheet) {
             applied.forEach((cls) => sheet.classList.remove(cls));
           }
         };
+        if (typeof window !== 'undefined') {
+          window.addEventListener('afterprint', cleanup, { once: true });
+        }
         try {
           window.print();
         } finally {
-          cleanup();
+          if (typeof window !== 'undefined' && 'onafterprint' in window) {
+            window.addEventListener('focus', cleanup, { once: true });
+          } else {
+            cleanup();
+          }
         }
       };
 
@@ -989,10 +1028,12 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
         ctx.toast('Generating PDF…', 'info');
 
         try {
+          const currentDoc = ctx.store.getState();
+          const taalDisplayName = ctx.taals.get(currentDoc.taal.id)?.name;
           const outcome = await exportSheetToPdf(
-            ctx.store.getState(),
+            currentDoc,
             sheet,
-            options.deps,
+            { taalDisplayName, ...options.deps },
             settings,
           );
           if ('empty' in outcome && outcome.empty) {

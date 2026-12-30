@@ -1,4 +1,5 @@
 import {
+  astToUnicodeText,
   createId,
   createNoteNode,
   getAlterationHint,
@@ -95,11 +96,26 @@ export class CellController {
     field: 'swaras' | 'lyric';
   } | null = null;
 
+  private readonly crossBeatListeners = new Set<() => void>();
+
   constructor(deps: CellControllerDeps) {
     this.store = deps.store;
     this.selection = deps.selection;
     this.toast = deps.toast;
     this.getRoot = deps.getRoot;
+  }
+
+  onCrossBeatChange(listener: () => void): () => void {
+    this.crossBeatListeners.add(listener);
+    return () => {
+      this.crossBeatListeners.delete(listener);
+    };
+  }
+
+  private notifyCrossBeatChange(): void {
+    for (const listener of this.crossBeatListeners) {
+      listener();
+    }
   }
 
   isCellDirty(el?: HTMLElement | null): boolean {
@@ -122,7 +138,25 @@ export class CellController {
 
   resetTransientState(): void {
     this.dirtyCell = null;
+    const hadPending = this.pendingMeendStart !== null || this.pendingGroupStart !== null;
+    this.pendingMeendStart = null;
+    this.pendingGroupStart = null;
     this.selection.resetForRender();
+    if (hadPending) {
+      this.notifyCrossBeatChange();
+    }
+  }
+
+  /** Reattach activeCell.el after a grid DOM rebuild, or clear it if the cell was removed. */
+  rebindActiveCell(root?: HTMLElement | null): void {
+    const active = this.selection.getActiveDescriptor();
+    if (!active || active.mode === 'meta' || active.el.isConnected) {
+      return;
+    }
+    const scope = root ?? this.getRoot() ?? document;
+    const selector = `[data-section-id="${CSS.escape(active.sectionId)}"][data-row-id="${CSS.escape(active.rowId)}"][data-beat-index="${active.beatIndex}"][data-field="${active.field}"]`;
+    const match = scope.querySelector<HTMLElement>(selector);
+    this.selection.rebindActiveElement(match);
   }
 
   getPendingMeendStart(): { sectionId: string; rowId: string; beatIndex: number } | null {
@@ -130,7 +164,10 @@ export class CellController {
   }
 
   clearPendingMeendStart(): void {
-    this.pendingMeendStart = null;
+    if (this.pendingMeendStart !== null) {
+      this.pendingMeendStart = null;
+      this.notifyCrossBeatChange();
+    }
   }
 
   /** Attach all editing & navigation listeners to a contentEditable cell. */
@@ -257,7 +294,13 @@ export class CellController {
       const currentAst = doc.meta[astKey] ?? [];
       const currentText = doc.meta[desc.metaKey] ?? '';
       const updated = updater({ swaras: currentAst, lyric: currentText });
-      const plainText = (desc.el.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const plainText = (
+        updated.swaras.length > 0
+          ? astToUnicodeText(updated.swaras, doc.script)
+          : (desc.el.textContent ?? '')
+      )
+        .replace(/\s+/g, ' ')
+        .trim();
       if (
         JSON.stringify(updated.swaras) === JSON.stringify(currentAst) &&
         plainText === currentText
@@ -390,10 +433,12 @@ export class CellController {
 
   private findAdjacentInSameRow(desc: ActiveCellDescriptor, delta: 1 | -1): HTMLElement | null {
     const scope = this.getRoot() ?? document;
-    const selector = `[data-field="${desc.field}"][contenteditable="true"]`;
-    const all = Array.from(scope.querySelectorAll<HTMLElement>(selector)).filter(
-      (el) => !el.closest('.freeform-line'),
-    );
+    const selector = `[data-section-id="${CSS.escape(desc.sectionId)}"][data-row-id="${CSS.escape(desc.rowId)}"][data-field="${desc.field}"][contenteditable="true"]`;
+    const all = Array.from(scope.querySelectorAll<HTMLElement>(selector)).filter((el) => {
+      if (el.closest('.freeform-line')) return false;
+      if (desc.mode === 'metered' && !el.closest('.avartan-grid')) return false;
+      return true;
+    });
     const idx = all.indexOf(desc.el);
     if (idx === -1) return null;
     return all[idx + delta] ?? null;
@@ -582,10 +627,9 @@ export class CellController {
       range.startOffset >= composed.length
     ) {
       const txt = range.startContainer as Text;
-      const before = (txt.nodeValue ?? '').slice(
-        range.startOffset - composed.length,
-        range.startOffset,
-      );
+      const before = (txt.nodeValue ?? '')
+        .slice(range.startOffset - composed.length, range.startOffset)
+        .replace(/\u00a0/g, ' ');
       if (before === composed) {
         const delRange = document.createRange();
         delRange.setStart(txt, range.startOffset - composed.length);
@@ -1046,6 +1090,7 @@ export class CellController {
       } else {
         this.pendingMeendStart = startRef;
       }
+      this.notifyCrossBeatChange();
       const rowKind = desc.field === 'lyric' ? 'lyric' : 'swara';
       this.toast(
         `${label} start marked at ${rowKind} beat ${desc.beatIndex + 1}. Select another beat and click X-${label} again.`,
@@ -1059,6 +1104,7 @@ export class CellController {
     } else {
       this.pendingMeendStart = null;
     }
+    this.notifyCrossBeatChange();
 
     if (
       pending.sectionId !== desc.sectionId ||

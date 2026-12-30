@@ -1,11 +1,16 @@
 import type { CrossBeatMeend } from '../core';
 import { clearNode, svg } from '../ui/dom';
 
+export interface OverlaySpan extends CrossBeatMeend {
+  continuesLeft?: boolean;
+  continuesRight?: boolean;
+}
+
 export interface AvartanOverlaySpans {
-  meendSpans?: readonly CrossBeatMeend[];
-  groupSpans?: readonly CrossBeatMeend[];
-  lyricMeendSpans?: readonly CrossBeatMeend[];
-  lyricGroupSpans?: readonly CrossBeatMeend[];
+  meendSpans?: readonly OverlaySpan[];
+  groupSpans?: readonly OverlaySpan[];
+  lyricMeendSpans?: readonly OverlaySpan[];
+  lyricGroupSpans?: readonly OverlaySpan[];
 }
 
 export function hasAnyOverlaySpans(spans: AvartanOverlaySpans | undefined): boolean {
@@ -180,8 +185,13 @@ function drawOverlayPaths(
 
       const cellFontSize = parseFloat(window.getComputedStyle(startCell).fontSize) || 16;
       const strokeWidth = Math.max(0.85, Math.min(1.45, cellFontSize * 0.08));
-      const x1 = startRect.left - wrapperRect.left + startRect.width * 0.42;
-      const x2 = endRect.left - wrapperRect.left + endRect.width * 0.58;
+      const overlaySpan = span as OverlaySpan;
+      const x1 = overlaySpan.continuesLeft
+        ? startRect.left - wrapperRect.left + 2
+        : startRect.left - wrapperRect.left + startRect.width * 0.42;
+      const x2 = overlaySpan.continuesRight
+        ? endRect.right - wrapperRect.left - 2
+        : endRect.left - wrapperRect.left + endRect.width * 0.58;
       const midX = (x1 + x2) / 2;
       const laneStep = Math.max(4.5, cellFontSize * 0.38);
       const isSwaraGroup = group.kind === 'group' && group.field === 'swaras';
@@ -189,20 +199,22 @@ function drawOverlayPaths(
         ? Math.min(cellFontSize * 0.35, Math.max(cellFontSize * 0.18, Math.abs(x2 - x1) * 0.025))
         : Math.min(cellFontSize * 0.9, Math.max(cellFontSize * 0.42, Math.abs(x2 - x1) * 0.055));
 
+      const laneArcHeight = arcHeight * Math.max(0.55, 1 - lane * 0.14);
+
       let yBase: number;
       let yCtrl: number;
       if (group.kind === 'meend') {
         yBase = Math.max(
-          8,
+          4,
           startRect.top - wrapperRect.top + (group.field === 'lyric' ? 3 : 6) - lane * laneStep,
         );
-        yCtrl = Math.max(2, yBase - arcHeight);
+        yCtrl = Math.max(1, yBase - laneArcHeight);
       } else {
         yBase = Math.min(
           wrapperRect.height - 4,
           startRect.bottom - wrapperRect.top - (group.field === 'lyric' ? 3 : 7) + lane * laneStep,
         );
-        yCtrl = Math.min(wrapperRect.height - 2, yBase + arcHeight);
+        yCtrl = Math.min(wrapperRect.height - 2, yBase + laneArcHeight);
       }
 
       const path = svg('path', {
@@ -226,7 +238,9 @@ function drawOverlayPaths(
 
 /** Attach a ResizeObserver/window resize listener to keep cross-beat arcs aligned. */
 export function observeMeendOverlays(root: HTMLElement): () => void {
-  const redrawAll = () => {
+  let rafId = 0;
+  const runRedraw = () => {
+    rafId = 0;
     const wrappers = root.querySelectorAll<HTMLElement>(
       '.avartan-wrapper[data-overlay-spans], .avartan-wrapper[data-meend-spans]',
     );
@@ -245,6 +259,17 @@ export function observeMeendOverlays(root: HTMLElement): () => void {
     }
   };
 
+  const redrawAll = () => {
+    if (typeof requestAnimationFrame !== 'function') {
+      runRedraw();
+      return;
+    }
+    if (rafId !== 0) {
+      return;
+    }
+    rafId = requestAnimationFrame(runRedraw);
+  };
+
   window.addEventListener('resize', redrawAll);
   let observer: ResizeObserver | null = null;
   if (typeof ResizeObserver === 'function') {
@@ -253,6 +278,10 @@ export function observeMeendOverlays(root: HTMLElement): () => void {
   }
 
   return () => {
+    if (rafId !== 0 && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
     window.removeEventListener('resize', redrawAll);
     observer?.disconnect();
   };

@@ -127,6 +127,10 @@ export class GridView {
     this.disposeOverlayObserver = observeMeendOverlays(this.sectionsContainer);
   }
 
+  setLegendVisible(visible: boolean): void {
+    this.legendContainer.hidden = !visible;
+  }
+
   render(doc: SwarlipiDocument): void {
     this.cellController.resetTransientState();
     const taal = resolveActiveTaal(doc, this.taals);
@@ -187,6 +191,7 @@ export class GridView {
       this.pinnedTopElement.hidden = false;
     }
     this.legendContainer.hidden = !showLegend;
+    this.cellController.rebindActiveCell(this.element);
   }
 
   private buildAddSectionBar(): HTMLElement {
@@ -554,12 +559,20 @@ export class GridView {
       spans
         ? spans
             .filter((s) => s.endBeat >= halfStart && s.startBeat < halfEnd)
-            .map((s) => ({
-              ...s,
-              startBeat: Math.max(s.startBeat, halfStart) - halfStart,
-              endBeat: Math.min(s.endBeat, halfEnd - 1) - halfStart,
-            }))
-            .filter((s) => s.endBeat > s.startBeat)
+            .map((s) => {
+              const startBeat = Math.max(s.startBeat, halfStart) - halfStart;
+              const endBeat = Math.min(s.endBeat, halfEnd - 1) - halfStart;
+              const continuesLeft = s.startBeat < halfStart;
+              const continuesRight = s.endBeat >= halfEnd;
+              return {
+                ...s,
+                startBeat,
+                endBeat,
+                ...(continuesLeft ? { continuesLeft: true } : {}),
+                ...(continuesRight ? { continuesRight: true } : {}),
+              };
+            })
+            .filter((s) => s.endBeat > s.startBeat || s.continuesLeft || s.continuesRight)
         : undefined;
 
     if (shouldSplit) {

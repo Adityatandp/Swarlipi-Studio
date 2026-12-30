@@ -389,6 +389,10 @@ export function createStudioApp(
     metadataBar.syncFromDocument(doc);
 
     const isMetaEdit = meta.reason.startsWith('meta:');
+    if (meta.reason === 'pref:legend') {
+      gridView.setLegendVisible(doc.preferences?.showNotationLegend !== false);
+      return;
+    }
     const shouldSkipGridRender = isMetaEdit || NON_GRID_RERENDER_REASONS.has(meta.reason);
 
     if (

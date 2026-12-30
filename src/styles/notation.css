@@ -450,22 +450,22 @@
 
 /* --- ABOVE BASE: Tivra (inner hairline tick) & Taar / Ati-Taar (outer dot(s)) --- */
 
-/* Tivra only: crisp proportional vertical hairline stroke aligned over म stem */
+/* Tivra only: crisp proportional vertical hairline stroke */
 .swara-note[data-alteration='tivra']::before {
   content: '';
   bottom: calc(100% - 0.08em);
-  left: calc(50% + 0.14em);
+  left: 50%;
   width: 0.1em;
   height: 0.3em;
   border-radius: 0.05em;
   background-color: var(--accent-maroon);
 }
 
-/* Taar only: crisp circular dot (0.16em dia, nudged right to clear रे matra) */
+/* Taar only: crisp circular dot (0.16em dia) */
 .swara-note[data-octave='1']::before {
   content: '';
   bottom: calc(100% - 0.04em);
-  left: calc(50% + 0.14em);
+  left: 50%;
   width: 0.16em;
   height: 0.16em;
   border-radius: 50%;
@@ -476,7 +476,7 @@
 .swara-note[data-octave='2']::before {
   content: '';
   bottom: calc(100% - 0.04em);
-  left: calc(50% + 0.1em);
+  left: 50%;
   width: 0.44em;
   height: 0.16em;
   background-image:
@@ -495,7 +495,7 @@
 .swara-note[data-alteration='tivra'][data-octave='1']::before {
   content: '';
   bottom: calc(100% - 0.08em);
-  left: calc(50% + 0.14em);
+  left: 50%;
   width: 0.44em;
   height: 0.56em;
   border-radius: 0;
@@ -516,7 +516,7 @@
 .swara-note[data-alteration='tivra'][data-octave='2']::before {
   content: '';
   bottom: calc(100% - 0.08em);
-  left: calc(50% + 0.1em);
+  left: 50%;
   width: 0.54em;
   height: 0.56em;
   border-radius: 0;
@@ -534,6 +534,18 @@
     calc(50% - 0.13em) top,
     calc(50% + 0.13em) top;
   background-repeat: no-repeat;
+}
+
+/* In Devanagari, nudge above-glyph marks slightly right to align over म stem & clear रे matra */
+:lang(hi) .swara-note[data-alteration='tivra']::before,
+:lang(hi) .swara-note[data-octave='1']::before,
+:lang(hi) .swara-note[data-alteration='tivra'][data-octave='1']::before {
+  left: calc(50% + 0.14em);
+}
+
+:lang(hi) .swara-note[data-octave='2']::before,
+:lang(hi) .swara-note[data-alteration='tivra'][data-octave='2']::before {
+  left: calc(50% + 0.1em);
 }
 
 /* ==========================================================================
@@ -584,6 +596,24 @@
 
 .swara-group:has(.swara-group) {
   padding-bottom: 0.22em;
+}
+
+.swara-group[data-division] {
+  position: relative;
+}
+
+.swara-group[data-division]::after {
+  content: attr(data-division);
+  position: absolute;
+  left: 50%;
+  bottom: -0.78em;
+  transform: translateX(-50%);
+  font-family: var(--font-ui);
+  font-size: 0.56em;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent-maroon);
+  pointer-events: none;
 }
 
 /* Meend / Glissando (tight hug on plain notes; auto-clears marks & nesting) */

@@ -356,6 +356,9 @@ function cloneBeatCell(cell: BeatCell): BeatCell {
     swaras: normalizeAst(structuredCloneSafe(cell.swaras)),
     lyric: cell.lyric,
   };
+  if (cell.lyricSpans !== undefined) {
+    cloned.lyricSpans = structuredCloneSafe(cell.lyricSpans);
+  }
   if (cell.annotations !== undefined) {
     cloned.annotations = structuredCloneSafe(cell.annotations);
   }
@@ -491,12 +494,16 @@ function resizeSectionReflow(section: SectionNode, newBeats: number): SectionNod
     for (const key of AVARTAN_SPAN_KEYS) {
       const rowSpans: CrossBeatMeend[] = [];
       for (const s of flatSpans[key]) {
-        if (s.start >= rowStart && s.end < rowEnd) {
-          rowSpans.push({
-            id: s.id,
-            startBeat: s.start - rowStart,
-            endBeat: s.end - rowStart,
-          });
+        if (s.start < rowEnd && s.end >= rowStart) {
+          const clippedStart = Math.max(s.start, rowStart) - rowStart;
+          const clippedEnd = Math.min(s.end, rowEnd - 1) - rowStart;
+          if (clippedStart < clippedEnd) {
+            rowSpans.push({
+              id: s.id,
+              startBeat: clippedStart,
+              endBeat: clippedEnd,
+            });
+          }
         }
       }
       if (rowSpans.length > 0) {
@@ -523,7 +530,9 @@ export function resizeDocumentTaal(
   newBeats: number,
   mode: 'truncate' | 'reflow',
 ): SwarlipiDocument {
-  const safeBeats = Math.max(1, Math.floor(newBeats));
+  const safeBeats = Number.isFinite(newBeats)
+    ? Math.min(MAX_TAAL_BEATS, Math.max(1, Math.floor(newBeats)))
+    : 1;
   const sections = doc.sections.map((section) =>
     mode === 'reflow'
       ? resizeSectionReflow(section, safeBeats)

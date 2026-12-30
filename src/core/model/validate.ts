@@ -753,7 +753,13 @@ export function validateV2Document(raw: unknown, taals: TaalValidatorLookup): Va
 
   if (isPlainObject(raw['preferences'])) {
     const safePrefs = copySafeRecord(raw['preferences']);
-    const boolKeys = ['showThekaRow', 'split16View', 'showLegend'] as const;
+    const boolKeys = [
+      'showThekaRow',
+      'compactSplit16',
+      'showNotationLegend',
+      'split16View',
+      'showLegend',
+    ] as const;
     for (const key of boolKeys) {
       if (key in safePrefs && typeof safePrefs[key] !== 'boolean') {
         delete safePrefs[key];

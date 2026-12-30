@@ -124,6 +124,9 @@ export function loadPersistedDocument(
     try {
       const rawObj = JSON.parse(loaded.raw) as Record<string, unknown>;
       migratedFromV3 = rawObj['schemaVersion'] === undefined || rawObj['schemaVersion'] === 1;
+      if (migratedFromV3) {
+        adapter.save(parsed.doc, serializeDocument(parsed.doc));
+      }
     } catch {
       migratedFromV3 = false;
     }

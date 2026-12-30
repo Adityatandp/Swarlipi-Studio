@@ -170,6 +170,7 @@ export class TanpuraController {
   private readonly onError: ((message: string) => void) | undefined;
   private readonly fadeOutMs: number;
   private readonly listeners = new Set<(playing: boolean) => void>();
+  private readonly fadingSessions = new Set<TanpuraSession>();
 
   private audioCtx: AudioContext | null = null;
   private activeSession: TanpuraSession | null = null;
@@ -413,9 +414,11 @@ export class TanpuraController {
 
     const now = this.audioCtx.currentTime;
     setAudioParamSmooth(session.gain.gain, 0.0001, now, this.fadeOutMs / 1000);
+    this.fadingSessions.add(session);
 
     // Captures ONLY `session` in closure — never touches `this.activeSession`!
     session.fadeTimer = setTimeout(() => {
+      this.fadingSessions.delete(session);
       this.cleanupSession(session);
     }, this.fadeOutMs + CLEANUP_BUFFER_MS);
   }
@@ -431,6 +434,14 @@ export class TanpuraController {
 
   dispose(): void {
     this.stop({ immediate: true });
+    for (const fading of Array.from(this.fadingSessions)) {
+      if (fading.fadeTimer !== null) {
+        clearTimeout(fading.fadeTimer);
+        fading.fadeTimer = null;
+      }
+      this.cleanupSession(fading);
+    }
+    this.fadingSessions.clear();
     this.listeners.clear();
     if (
       this.audioCtx &&
