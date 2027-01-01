@@ -204,10 +204,9 @@ function drawOverlayPaths(
       let yBase: number;
       let yCtrl: number;
       if (group.kind === 'meend') {
-        yBase = Math.max(
-          4,
-          startRect.top - wrapperRect.top + (group.field === 'lyric' ? 3 : 6) - lane * laneStep,
-        );
+        const padTop = parseFloat(window.getComputedStyle(startCell).paddingTop) || 0;
+        const topOffset = group.field === 'lyric' ? 3 : Math.max(6, padTop - 2);
+        yBase = Math.max(4, startRect.top - wrapperRect.top + topOffset - lane * laneStep);
         yCtrl = Math.max(1, yBase - laneArcHeight);
       } else {
         yBase = Math.min(

@@ -363,48 +363,48 @@
   background-repeat: no-repeat;
 }
 
-/* Komal + Mandra: Komal bar INNER (top), Mandra dot OUTER (bottom) */
+/* Komal + Mandra: Mandra dot INNER/TOP (under glyph), Komal bar OUTER/BOTTOM (unchanged position) */
 .swara-note[data-alteration='komal'][data-octave='-1']::after {
   content: '';
-  top: calc(100% - 0.13em);
+  top: calc(100% - 0.31em);
   width: 76%;
   min-width: 0.56em;
-  height: 0.29em;
+  height: 0.27em;
   border-radius: 0;
   background-color: transparent;
   background-image:
-    linear-gradient(var(--accent-maroon), var(--accent-maroon)),
-    radial-gradient(circle, var(--ink-primary) 64%, transparent 70%);
+    radial-gradient(circle, var(--ink-primary) 64%, transparent 70%),
+    linear-gradient(var(--accent-maroon), var(--accent-maroon));
   background-size:
-    100% 0.09em,
-    0.14em 0.14em;
+    0.14em 0.14em,
+    100% 0.09em;
   background-position:
     center top,
     center bottom;
   background-repeat: no-repeat;
 }
 
-/* Komal + Ati-Mandra: Komal bar INNER (top), double dot OUTER (bottom) */
+/* Komal + Ati-Mandra: double dot INNER/TOP (under glyph), Komal bar OUTER/BOTTOM (unchanged position) */
 .swara-note[data-alteration='komal'][data-octave='-2']::after {
   content: '';
-  top: calc(100% - 0.13em);
+  top: calc(100% - 0.31em);
   width: 76%;
   min-width: 0.56em;
-  height: 0.29em;
+  height: 0.27em;
   border-radius: 0;
   background-color: transparent;
   background-image:
-    linear-gradient(var(--accent-maroon), var(--accent-maroon)),
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%),
-    radial-gradient(circle, var(--ink-primary) 64%, transparent 70%);
+    radial-gradient(circle, var(--ink-primary) 64%, transparent 70%),
+    linear-gradient(var(--accent-maroon), var(--accent-maroon));
   background-size:
-    100% 0.09em,
     0.14em 0.14em,
-    0.14em 0.14em;
+    0.14em 0.14em,
+    100% 0.09em;
   background-position:
-    center top,
-    calc(50% - 0.12em) bottom,
-    calc(50% + 0.12em) bottom;
+    calc(50% - 0.12em) top,
+    calc(50% + 0.12em) top,
+    center bottom;
   background-repeat: no-repeat;
 }
 

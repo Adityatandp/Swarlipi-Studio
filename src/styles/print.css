@@ -216,17 +216,6 @@
   border-right: 1.5px solid #181310 !important;
 }
 
-.pdf-no-grid-borders .avartan-wrapper.has-khand-end > .avartan-grid::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 3.5px;
-  bottom: 0;
-  width: 1.5px;
-  background-color: #181310 !important;
-  pointer-events: none;
-}
-
 .pdf-no-grid-borders .beat-cell {
   border-right: none !important;
   background: transparent !important;
@@ -364,10 +353,10 @@
 
 .pdf-export-mode .metadata-composition-panel,
 .pdf-export-stage .metadata-composition-panel {
-  margin-top: 0.1rem !important;
-  margin-bottom: 0.28rem !important;
-  padding-top: 0.2rem !important;
-  padding-bottom: 0.18rem !important;
+  margin-top: 0.55rem !important;
+  margin-bottom: 0.32rem !important;
+  padding-top: 0.78rem !important;
+  padding-bottom: 0.2rem !important;
   border-top: 1px solid #c9bfb2 !important;
 }
 
