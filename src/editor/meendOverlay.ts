@@ -209,9 +209,11 @@ function drawOverlayPaths(
         yBase = Math.max(4, startRect.top - wrapperRect.top + topOffset - lane * laneStep);
         yCtrl = Math.max(1, yBase - laneArcHeight);
       } else {
+        const padBottom = parseFloat(window.getComputedStyle(startCell).paddingBottom) || 0;
+        const bottomOffset = group.field === 'lyric' ? 3 : Math.max(6, padBottom - 3);
         yBase = Math.min(
           wrapperRect.height - 4,
-          startRect.bottom - wrapperRect.top - (group.field === 'lyric' ? 3 : 7) + lane * laneStep,
+          startRect.bottom - wrapperRect.top - bottomOffset + lane * laneStep,
         );
         yCtrl = Math.min(wrapperRect.height - 2, yBase + laneArcHeight);
       }
