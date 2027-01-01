@@ -49,6 +49,12 @@
   overflow: visible !important;
 }
 
+.pdf-export-mode .avartan-wrapper,
+.pdf-export-stage .avartan-wrapper {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
 .pdf-export-mode .avartan-grid,
 .pdf-export-stage .avartan-grid {
   min-width: 0 !important;
@@ -203,7 +209,20 @@
   overflow: visible !important;
 }
 
-/* Borderless / Grid-free classic Bhatkhande mode (keeps clean vibhag bars + row closing bar + || on final row) */
+/* Borderless / Grid-free classic Bhatkhande mode (removes outer sheet border + grid, keeps vibhag bars + row closing bar) */
+.pdf-no-grid-borders .sheet-paper,
+.pdf-no-grid-borders.sheet-paper {
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: #ffffff !important;
+}
+
+.pdf-no-grid-borders .sheet-paper::before,
+.pdf-no-grid-borders.sheet-paper::before {
+  display: none !important;
+}
+
 .pdf-no-grid-borders .avartan-grid {
   position: relative !important;
   border: none !important;
