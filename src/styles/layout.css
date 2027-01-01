@@ -661,8 +661,9 @@
 }
 
 .section-title-input {
-  flex: 1 1 auto;
-  min-width: 140px;
+  flex: 0 1 auto;
+  field-sizing: content;
+  min-width: 110px;
   max-width: 420px;
   padding: 0.24rem 0.45rem;
   margin-left: -0.45rem;
@@ -718,6 +719,10 @@
   position: relative;
 }
 
+.line-row.is-freeform-row {
+  align-items: center;
+}
+
 .line-row-content {
   flex: 1 1 auto;
   min-width: 0;
@@ -731,6 +736,12 @@
   gap: 2px;
   opacity: 0.45;
   transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.line-row.is-freeform-row > .line-actions {
+  flex-direction: row;
+  align-items: center;
+  gap: 3px;
 }
 
 .line-row:hover .line-actions,

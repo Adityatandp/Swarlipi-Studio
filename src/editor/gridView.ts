@@ -532,7 +532,7 @@ export class GridView {
     });
 
     return el('div', {
-      className: 'line-row',
+      className: 'line-row is-freeform-row',
       dataset: { rowId: line.id },
       children: [content, this.renderLineActions(section, line.id, lineIdx, totalLines)],
     });
