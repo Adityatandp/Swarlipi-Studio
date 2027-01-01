@@ -149,8 +149,13 @@ export class GridView {
     });
     const firstNonPinnedIdx = doc.sections.findIndex((_, idx) => !pinnedIndices.has(idx));
 
+    let aalapBlockSeq = 0;
     doc.sections.forEach((section, secIndex) => {
       const isPinned = pinnedIndices.has(secIndex);
+      const isNumberedAalap =
+        section.mode === 'metered' &&
+        (section.meta?.['numbered'] === true || /आलाप|alaap/i.test(section.title));
+      const blockNumber = isNumberedAalap ? ++aalapBlockSeq : undefined;
       const sectionEl = this.renderSection(
         section,
         secIndex,
@@ -160,6 +165,7 @@ export class GridView {
         split16,
         isPinned,
         secIndex === firstNonPinnedIdx,
+        blockNumber,
       );
       if (isPinned) {
         this.pinnedTopElement.appendChild(sectionEl);
@@ -259,6 +265,7 @@ export class GridView {
     split16: boolean,
     isPinned = false,
     isFirstNonPinned = false,
+    blockNumber?: number,
   ): HTMLElement {
     const titleLabel = shortSectionName(section.title);
 
@@ -308,12 +315,24 @@ export class GridView {
       text: section.mode === 'freeform' ? 'Free-time (Anibaddha)' : `${taal.beats} matras`,
     });
 
+    const titleGroupChildren: Array<HTMLElement | string> = [];
+    if (blockNumber !== undefined) {
+      titleGroupChildren.push(
+        el('span', {
+          className: 'section-block-num',
+          text: `${blockNumber}.`,
+          attrs: { 'aria-hidden': 'true' },
+        }),
+      );
+    }
+    titleGroupChildren.push(titleInput, titlePrint, modeBadge);
+
     const header = el('div', {
       className: 'section-header',
       children: [
         el('div', {
           className: 'section-title-group',
-          children: [titleInput, titlePrint, modeBadge],
+          children: titleGroupChildren,
         }),
         el('div', {
           className: 'section-actions no-print',
@@ -530,29 +549,16 @@ export class GridView {
     split16: boolean,
   ): HTMLElement {
     const isLastAvartan = avIdx === totalLines - 1;
-    const isNumberedAalap =
-      section.mode === 'metered' &&
-      (section.meta?.['numbered'] === true || /आलाप|alaap/i.test(section.title));
     const content = el('div', {
       className: [
         'line-row-content',
         'avartan-block',
         'pdf-protect',
         isLastAvartan ? 'is-khand-end' : '',
-        isNumberedAalap ? 'is-numbered-avartan' : '',
       ]
         .filter(Boolean)
         .join(' '),
     });
-    if (isNumberedAalap) {
-      content.appendChild(
-        el('span', {
-          className: 'avartan-line-num',
-          text: `${avIdx + 1}.`,
-          attrs: { 'aria-hidden': 'true' },
-        }),
-      );
-    }
     const shouldSplit = split16 && taal.beats >= 12;
 
     const clipSpans = (spans: AvartanNode['meendSpans'], halfStart: number, halfEnd: number) =>

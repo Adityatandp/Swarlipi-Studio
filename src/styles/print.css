@@ -430,22 +430,13 @@
   text-align: left !important;
 }
 
-/* Keep numbered Aalap rows flush with Sthayi/Antara/Taan grids by floating numbers in the left gutter */
-.pdf-export-mode .line-row-content.is-numbered-avartan,
-.pdf-export-stage .line-row-content.is-numbered-avartan {
-  position: relative !important;
-  gap: 0 !important;
-}
-
-.pdf-export-mode .line-row-content.is-numbered-avartan > .avartan-line-num,
-.pdf-export-stage .line-row-content.is-numbered-avartan > .avartan-line-num {
-  position: absolute !important;
-  left: -1.12rem !important;
-  top: 50% !important;
-  transform: translateY(-50%) !important;
-  width: 0.95rem !important;
-  font-size: 0.7rem !important;
-  text-align: right !important;
+.pdf-export-mode .section-block-num,
+.pdf-export-stage .section-block-num {
+  font-family: var(--font-deva);
+  font-size: 1.02rem !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  color: #6e1b28 !important;
 }
 
 .pdf-export-mode .section-title-print,

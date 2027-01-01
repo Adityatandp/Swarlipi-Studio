@@ -650,6 +650,16 @@
   min-width: 0;
 }
 
+.section-block-num {
+  flex: 0 0 auto;
+  font-family: var(--font-deva);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--accent-maroon);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
 .section-title-input {
   flex: 1 1 auto;
   min-width: 140px;
