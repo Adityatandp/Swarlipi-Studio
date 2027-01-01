@@ -31,22 +31,7 @@
   min-width: 100%;
 }
 
-/* Crisp equal-thickness Bhatkhande Khand / closing double barline inside beat 16 */
-.avartan-wrapper.has-khand-end > .avartan-grid {
-  border-right: 1.5px solid var(--border-grid);
-}
-
-.avartan-wrapper.has-khand-end > .avartan-grid::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: 3.5px;
-  bottom: 0;
-  width: 1.5px;
-  background-color: var(--border-grid);
-  pointer-events: none;
-}
-
+/* Avartan Grid Container */
 .avartan-grid {
   position: relative;
   display: flex;
@@ -340,38 +325,38 @@
 /* Komal only: crisp horizontal underline bar directly below glyph */
 .swara-note[data-alteration='komal']::after {
   content: '';
-  top: calc(100% - 0.1em);
-  width: 90%;
-  min-width: 0.72em;
-  height: 0.1em;
-  border-radius: 0.05em;
+  top: calc(100% - 0.13em);
+  width: 76%;
+  min-width: 0.56em;
+  height: 0.09em;
+  border-radius: 0.045em;
   background-color: var(--accent-maroon);
 }
 
-/* Mandra only: crisp circular dot (0.16em dia) tucked snugly below glyph */
+/* Mandra only: crisp circular dot (0.14em dia) centered snugly below glyph */
 .swara-note[data-octave='-1']::after {
   content: '';
-  top: calc(100% - 0.24em);
-  left: calc(50% - 0.12em);
-  width: 0.16em;
-  height: 0.16em;
+  top: calc(100% - 0.18em);
+  left: 50%;
+  width: 0.14em;
+  height: 0.14em;
   border-radius: 50%;
   background-color: var(--ink-primary);
 }
 
-/* Ati-Mandra only: crisp horizontal double dot below glyph */
+/* Ati-Mandra only: crisp horizontal double dot centered below glyph */
 .swara-note[data-octave='-2']::after {
   content: '';
-  top: calc(100% - 0.24em);
-  left: calc(50% - 0.12em);
-  width: 0.44em;
-  height: 0.16em;
+  top: calc(100% - 0.18em);
+  left: 50%;
+  width: 0.4em;
+  height: 0.14em;
   background-image:
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%),
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%);
   background-size:
-    0.16em 0.16em,
-    0.16em 0.16em;
+    0.14em 0.14em,
+    0.14em 0.14em;
   background-position:
     left center,
     right center;
@@ -381,18 +366,18 @@
 /* Komal + Mandra: Komal bar INNER (top), Mandra dot OUTER (bottom) */
 .swara-note[data-alteration='komal'][data-octave='-1']::after {
   content: '';
-  top: calc(100% - 0.1em);
-  width: 90%;
-  min-width: 0.72em;
-  height: 0.34em;
+  top: calc(100% - 0.13em);
+  width: 76%;
+  min-width: 0.56em;
+  height: 0.29em;
   border-radius: 0;
   background-color: transparent;
   background-image:
     linear-gradient(var(--accent-maroon), var(--accent-maroon)),
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%);
   background-size:
-    100% 0.1em,
-    0.16em 0.16em;
+    100% 0.09em,
+    0.14em 0.14em;
   background-position:
     center top,
     center bottom;
@@ -402,10 +387,10 @@
 /* Komal + Ati-Mandra: Komal bar INNER (top), double dot OUTER (bottom) */
 .swara-note[data-alteration='komal'][data-octave='-2']::after {
   content: '';
-  top: calc(100% - 0.1em);
-  width: 90%;
-  min-width: 0.72em;
-  height: 0.34em;
+  top: calc(100% - 0.13em);
+  width: 76%;
+  min-width: 0.56em;
+  height: 0.29em;
   border-radius: 0;
   background-color: transparent;
   background-image:
@@ -413,13 +398,13 @@
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%),
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%);
   background-size:
-    100% 0.1em,
-    0.16em 0.16em,
-    0.16em 0.16em;
+    100% 0.09em,
+    0.14em 0.14em,
+    0.14em 0.14em;
   background-position:
     center top,
-    calc(50% - 0.13em) bottom,
-    calc(50% + 0.13em) bottom;
+    calc(50% - 0.12em) bottom,
+    calc(50% + 0.12em) bottom;
   background-repeat: no-repeat;
 }
 
@@ -428,21 +413,21 @@
 /* Tivra only: crisp proportional vertical hairline stroke */
 .swara-note[data-alteration='tivra']::before {
   content: '';
-  bottom: calc(100% - 0.08em);
+  bottom: calc(100% - 0.06em);
   left: 50%;
-  width: 0.1em;
-  height: 0.3em;
-  border-radius: 0.05em;
+  width: 0.09em;
+  height: 0.28em;
+  border-radius: 0.045em;
   background-color: var(--accent-maroon);
 }
 
-/* Taar only: crisp circular dot (0.16em dia) */
+/* Taar only: crisp circular dot (0.14em dia) centered above glyph */
 .swara-note[data-octave='1']::before {
   content: '';
-  bottom: calc(100% - 0.04em);
+  bottom: calc(100% + 0.01em);
   left: 50%;
-  width: 0.16em;
-  height: 0.16em;
+  width: 0.14em;
+  height: 0.14em;
   border-radius: 50%;
   background-color: var(--ink-primary);
 }
@@ -450,16 +435,16 @@
 /* Ati-Taar only: crisp horizontal double dot above glyph */
 .swara-note[data-octave='2']::before {
   content: '';
-  bottom: calc(100% - 0.04em);
+  bottom: calc(100% + 0.01em);
   left: 50%;
-  width: 0.44em;
-  height: 0.16em;
+  width: 0.4em;
+  height: 0.14em;
   background-image:
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%),
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%);
   background-size:
-    0.16em 0.16em,
-    0.16em 0.16em;
+    0.14em 0.14em,
+    0.14em 0.14em;
   background-position:
     left center,
     right center;
@@ -469,18 +454,18 @@
 /* Tivra + Taar: Tivra tick INNER (bottom), Taar dot OUTER (top) */
 .swara-note[data-alteration='tivra'][data-octave='1']::before {
   content: '';
-  bottom: calc(100% - 0.08em);
+  bottom: calc(100% - 0.06em);
   left: 50%;
-  width: 0.44em;
-  height: 0.56em;
+  width: 0.4em;
+  height: 0.52em;
   border-radius: 0;
   background-color: transparent;
   background-image:
     linear-gradient(var(--accent-maroon), var(--accent-maroon)),
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%);
   background-size:
-    0.1em 0.3em,
-    0.16em 0.16em;
+    0.09em 0.28em,
+    0.14em 0.14em;
   background-position:
     center bottom,
     center top;
@@ -490,10 +475,10 @@
 /* Tivra + Ati-Taar: Tivra tick INNER (bottom), double dot OUTER (top) */
 .swara-note[data-alteration='tivra'][data-octave='2']::before {
   content: '';
-  bottom: calc(100% - 0.08em);
+  bottom: calc(100% - 0.06em);
   left: 50%;
-  width: 0.54em;
-  height: 0.56em;
+  width: 0.5em;
+  height: 0.52em;
   border-radius: 0;
   background-color: transparent;
   background-image:
@@ -501,26 +486,21 @@
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%),
     radial-gradient(circle, var(--ink-primary) 64%, transparent 70%);
   background-size:
-    0.1em 0.3em,
-    0.16em 0.16em,
-    0.16em 0.16em;
+    0.09em 0.28em,
+    0.14em 0.14em,
+    0.14em 0.14em;
   background-position:
     center bottom,
-    calc(50% - 0.13em) top,
-    calc(50% + 0.13em) top;
+    calc(50% - 0.12em) top,
+    calc(50% + 0.12em) top;
   background-repeat: no-repeat;
 }
 
-/* In Devanagari, nudge above-glyph marks slightly right to align over म stem & clear रे matra */
+/* In Devanagari, subtle +0.08em nudge on Tivra tick only to align over म stem */
 :lang(hi) .swara-note[data-alteration='tivra']::before,
-:lang(hi) .swara-note[data-octave='1']::before,
-:lang(hi) .swara-note[data-alteration='tivra'][data-octave='1']::before {
-  left: calc(50% + 0.14em);
-}
-
-:lang(hi) .swara-note[data-octave='2']::before,
+:lang(hi) .swara-note[data-alteration='tivra'][data-octave='1']::before,
 :lang(hi) .swara-note[data-alteration='tivra'][data-octave='2']::before {
-  left: calc(50% + 0.1em);
+  left: calc(50% + 0.08em);
 }
 
 /* ==========================================================================

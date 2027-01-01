@@ -53,7 +53,17 @@
 .pdf-export-stage .avartan-grid {
   min-width: 0 !important;
   width: 100% !important;
-  border-color: #181310 !important;
+  border-color: var(--border-grid, #3d322b) !important;
+}
+
+.pdf-export-mode .beat-cell.vibhag-start,
+.pdf-export-stage .beat-cell.vibhag-start {
+  border-left: 1.5px solid var(--border-grid, #3d322b) !important;
+}
+
+.pdf-export-mode .beat-cell.vibhag-start:first-child,
+.pdf-export-stage .beat-cell.vibhag-start:first-child {
+  border-left: none !important;
 }
 
 .pdf-export-mode .beat-cell,
@@ -193,9 +203,11 @@
   overflow: visible !important;
 }
 
-/* Borderless / Grid-free classic Bhatkhande mode (keeps clean vibhag bars only) */
+/* Borderless / Grid-free classic Bhatkhande mode (keeps clean vibhag bars + row closing bar + || on final row) */
 .pdf-no-grid-borders .avartan-grid {
+  position: relative !important;
   border: none !important;
+  border-right: 1.5px solid #181310 !important;
   border-radius: 0 !important;
   background: transparent !important;
 }
@@ -205,9 +217,14 @@
 }
 
 .pdf-no-grid-borders .avartan-wrapper.has-khand-end > .avartan-grid::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 3.5px;
+  bottom: 0;
+  width: 1.5px;
   background-color: #181310 !important;
-  right: 3.5px !important;
-  width: 1.5px !important;
+  pointer-events: none;
 }
 
 .pdf-no-grid-borders .beat-cell {
