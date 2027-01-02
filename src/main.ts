@@ -172,17 +172,18 @@ export function createStudioApp(
   };
 
   const handleRedo = () => {
+    cellControllerRef?.commitDirtyCell();
     if (store.redo()) {
       toast('Redid change.', 'info');
     }
   };
 
   const handleScriptChange = (script: ScriptMode) => {
+    cellControllerRef?.commitDirtyCell();
     const current = store.getState();
     if (current.script === script) {
       return;
     }
-    cellControllerRef?.commitDirtyCell();
     const transliterated = transliterateDocument(current, script);
     store.dispatch(transliterated, { history: 'push', reason: 'script:change' });
     events.emit('script:changed', { script });
