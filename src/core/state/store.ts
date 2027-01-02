@@ -44,6 +44,16 @@ interface HistoryEntry {
   timestamp: number;
 }
 
+function toComparableSnapshot(doc: SwarlipiDocument): string {
+  return JSON.stringify({
+    ...doc,
+    meta: {
+      ...doc.meta,
+      updatedAt: '',
+    },
+  });
+}
+
 /**
  * Immutable document store with capped Undo/Redo history, duplicate-snapshot
  * suppression, and `groupKey` time-window coalescing for smooth metadata and
@@ -65,7 +75,7 @@ export class DocumentStore {
     this.events = options.events;
 
     const cloned = cloneDocument(initialDoc);
-    const snap = JSON.stringify(cloned);
+    const snap = toComparableSnapshot(cloned);
     this.current = cloned;
     this.currentSnapshot = snap;
     this.history = [
@@ -123,7 +133,7 @@ export class DocumentStore {
       return cloneDocument(this.current);
     }
 
-    const nextSnap = JSON.stringify(nextDoc);
+    const nextSnap = toComparableSnapshot(nextDoc);
     const baselineSnap = this.currentSnapshot || this.history[this.historyIndex]?.snapshot || '';
 
     if (nextSnap === baselineSnap) {
@@ -230,7 +240,7 @@ export class DocumentStore {
 
   reset(doc: SwarlipiDocument): void {
     const cloned = cloneDocument(doc);
-    const snap = JSON.stringify(cloned);
+    const snap = toComparableSnapshot(cloned);
     this.current = cloned;
     this.currentSnapshot = snap;
     this.history = [

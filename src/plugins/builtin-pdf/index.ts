@@ -970,6 +970,7 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
           options.getSheetElement?.() ?? document.querySelector<HTMLElement>('.sheet-paper');
         const applied: string[] = [];
         const hiddenDetailsEls: HTMLElement[] = [];
+        const hiddenLegendEls: HTMLElement[] = [];
         const hiddenAlaapEls: HTMLElement[] = [];
         if (sheet) {
           if (!active.showGridBorders) {
@@ -996,6 +997,11 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
           if (!active.showLegend) {
             sheet.classList.add('pdf-hide-legend');
             applied.push('pdf-hide-legend');
+          } else {
+            sheet.querySelectorAll<HTMLElement>('.notation-legend[hidden]').forEach((el) => {
+              el.removeAttribute('hidden');
+              hiddenLegendEls.push(el);
+            });
           }
           if (!active.showTheka) {
             sheet.classList.add('pdf-hide-theka');
@@ -1026,6 +1032,7 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
             applied.forEach((cls) => sheet.classList.remove(cls));
           }
           hiddenDetailsEls.forEach((el) => el.setAttribute('hidden', ''));
+          hiddenLegendEls.forEach((el) => el.setAttribute('hidden', ''));
           hiddenAlaapEls.forEach((el) => el.classList.remove('pdf-hide-alaap'));
         };
         if (typeof window !== 'undefined') {

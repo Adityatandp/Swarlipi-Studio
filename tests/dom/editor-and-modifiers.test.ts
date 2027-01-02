@@ -963,4 +963,50 @@ describe('Swarlipi Studio M3 — AST-Backed Editor, Modifiers, Accessibility & S
     expect(notes[1]?.getAttribute('data-alteration')).toBe('komal');
     expect(notes[1]?.getAttribute('data-octave')).toBe('-1');
   });
+
+  it('preserves redo tail when a dirty cell edit is reverted across >=5ms typing gaps before blur', async () => {
+    const waitMs = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    const beat0 = getBeatSwara(0);
+    beat0.focus();
+    beat0.textContent = 'Sa';
+    beat0.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    beat0.blur();
+
+    expect(app.store.getHistoryInfo()).toMatchObject({
+      index: 1,
+      length: 2,
+      canUndo: true,
+      canRedo: false,
+    });
+
+    app.store.undo();
+    expect(app.store.getHistoryInfo()).toMatchObject({
+      index: 0,
+      length: 2,
+      canUndo: false,
+      canRedo: true,
+    });
+
+    await waitMs(5);
+
+    const cell = getBeatSwara(0);
+    cell.focus();
+    cell.textContent = 'Ga';
+    cell.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+
+    await waitMs(5);
+
+    cell.textContent = '';
+    cell.dispatchEvent(
+      new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }),
+    );
+    cell.blur();
+
+    expect(app.store.getHistoryInfo()).toMatchObject({
+      index: 0,
+      length: 2,
+      canRedo: true,
+    });
+  });
 });
