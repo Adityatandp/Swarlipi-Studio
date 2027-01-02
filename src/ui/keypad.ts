@@ -117,20 +117,22 @@ export class KeypadDock {
       'Cross-beat Group arc on swaras or lyrics (select start beat, then end beat)',
       () => {
         this.cellController.toggleCrossBeatGroup();
-        crossGroupBtn.setAttribute('aria-pressed', String(this.cellController.isCrossGroupArmed()));
       },
     );
-    crossGroupBtn.setAttribute('aria-pressed', 'false');
+    crossGroupBtn.setAttribute('aria-pressed', String(this.cellController.isCrossGroupArmed()));
     const crossMeendBtn = this.makeActionButton(
       'btnCrossMeend',
       'X-Meend',
       'Cross-beat Meend arc on swaras or lyrics (select start beat, then end beat)',
       () => {
         this.cellController.toggleCrossBeatMeend();
-        crossMeendBtn.setAttribute('aria-pressed', String(this.cellController.isCrossMeendArmed()));
       },
     );
-    crossMeendBtn.setAttribute('aria-pressed', 'false');
+    crossMeendBtn.setAttribute('aria-pressed', String(this.cellController.isCrossMeendArmed()));
+    this.cellController.onCrossBeatChange(() => {
+      crossGroupBtn.setAttribute('aria-pressed', String(this.cellController.isCrossGroupArmed()));
+      crossMeendBtn.setAttribute('aria-pressed', String(this.cellController.isCrossMeendArmed()));
+    });
     const khatkaBtn = this.makeActionButton('btnKhatka', '( )', 'Khatka ornament parentheses', () =>
       this.cellController.applyWrap('khatka', this.getScript()),
     );

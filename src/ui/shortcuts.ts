@@ -38,6 +38,9 @@ function isNativeTextInput(target: EventTarget | null): boolean {
  */
 export function attachGlobalShortcuts(options: ShortcutsManagerOptions): () => void {
   const handler = (e: KeyboardEvent) => {
+    if (options.modal.isOpen()) {
+      return;
+    }
     const keyLower = e.key.toLowerCase();
     const hasMod = e.ctrlKey || e.metaKey;
 

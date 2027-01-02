@@ -186,9 +186,13 @@ export function renderPdfSliceToDataUrl(
     );
   }
 
-  return format === 'jpeg'
-    ? sliceCanvas.toDataURL('image/jpeg', quality)
-    : sliceCanvas.toDataURL('image/png');
+  const dataUrl =
+    format === 'jpeg'
+      ? sliceCanvas.toDataURL('image/jpeg', quality)
+      : sliceCanvas.toDataURL('image/png');
+  sliceCanvas.width = 0;
+  sliceCanvas.height = 0;
+  return dataUrl;
 }
 
 function parseOverlaySpans(wrapper: HTMLElement): AvartanOverlaySpans | null {
@@ -212,16 +216,24 @@ function clipSpanList(
   spans: readonly CrossBeatMeend[] | undefined,
   start: number,
   end: number,
-): CrossBeatMeend[] | undefined {
+): Array<CrossBeatMeend & { continuesLeft?: boolean; continuesRight?: boolean }> | undefined {
   if (!spans || spans.length === 0) return undefined;
   const clipped = spans
     .filter((s) => s.endBeat >= start && s.startBeat < end)
-    .map((s) => ({
-      ...s,
-      startBeat: Math.max(s.startBeat, start) - start,
-      endBeat: Math.min(s.endBeat, end - 1) - start,
-    }))
-    .filter((s) => s.endBeat > s.startBeat);
+    .map((s) => {
+      const startBeat = Math.max(s.startBeat, start) - start;
+      const endBeat = Math.min(s.endBeat, end - 1) - start;
+      const continuesLeft = s.startBeat < start;
+      const continuesRight = s.endBeat >= end;
+      return {
+        ...s,
+        startBeat,
+        endBeat,
+        ...(continuesLeft ? { continuesLeft: true } : {}),
+        ...(continuesRight ? { continuesRight: true } : {}),
+      };
+    })
+    .filter((s) => s.endBeat > s.startBeat || s.continuesLeft || s.continuesRight);
   return clipped.length > 0 ? clipped : undefined;
 }
 
@@ -348,9 +360,12 @@ function applyBeatsLayoutToClone(clone: HTMLElement, settings: PdfExportSettings
     const parentScroll = singleWrapper.parentElement;
     if (!parentScroll) return;
 
-    const buildHalf = (startIdx: number, endIdx: number): HTMLElement => {
+    const hasKhandEnd = singleWrapper.classList.contains('has-khand-end');
+    const buildHalf = (startIdx: number, endIdx: number, isFinalHalf: boolean): HTMLElement => {
       const halfScroll = el('div', { className: 'avartan-scroll' });
-      const halfWrapper = el('div', { className: 'avartan-wrapper' });
+      const halfWrapper = el('div', {
+        className: hasKhandEnd && isFinalHalf ? 'avartan-wrapper has-khand-end' : 'avartan-wrapper',
+      });
       const halfGrid = el('div', { className: 'avartan-grid' });
       for (let i = startIdx; i < endIdx; i += 1) {
         const cell = cells[i];
@@ -376,7 +391,10 @@ function applyBeatsLayoutToClone(clone: HTMLElement, settings: PdfExportSettings
 
     const splitWrap = el('div', {
       className: 'avartan-split',
-      children: [buildHalf(0, firstHalfCount), buildHalf(firstHalfCount, cells.length)],
+      children: [
+        buildHalf(0, firstHalfCount, false),
+        buildHalf(firstHalfCount, cells.length, true),
+      ],
     });
     parentScroll.replaceWith(splitWrap);
   });
@@ -407,14 +425,21 @@ export function buildPdfExportStage(
   const clone = sourceSheet.cloneNode(true) as HTMLElement;
 
   if (settings.fontScale !== 100) {
-    clone.style.fontSize = `${settings.fontScale}%`;
+    const scaleFactor = settings.fontScale / 100;
+    stage.style.setProperty('--pdf-font-scale', String(scaleFactor));
+    clone.style.setProperty('--pdf-font-scale', String(scaleFactor));
   }
 
-  // Sync live title value into the cloned `.meta-title-print` mirror.
+  // Sync live title values into the cloned print mirrors.
   const liveTitle = sourceSheet.querySelector<HTMLInputElement>('#metaTitle');
   const cloneTitlePrint = clone.querySelector<HTMLElement>('.meta-title-print');
   if (liveTitle && cloneTitlePrint) {
     cloneTitlePrint.textContent = liveTitle.value;
+  }
+  const liveCompTitle = sourceSheet.querySelector<HTMLInputElement>('#metaCompositionTitle');
+  const cloneCompTitlePrint = clone.querySelector<HTMLElement>('.meta-composition-title-print');
+  if (liveCompTitle && cloneCompTitlePrint) {
+    cloneCompTitlePrint.textContent = liveCompTitle.value;
   }
 
   // Sync section title mirrors cleanly without duplicating `.section-title-print`.
@@ -446,11 +471,11 @@ export function buildPdfExportStage(
   // Apply visibility options
   if (!settings.showAlaap) {
     clone.querySelectorAll<HTMLElement>('.section-block').forEach((sec) => {
-      const isFreeform =
-        sec.dataset['mode'] === 'freeform' || sec.querySelector('.freeform-line') !== null;
       const titleText =
         sec.querySelector('.section-title-print')?.textContent?.trim().toLowerCase() ?? '';
-      if (isFreeform || /alaap|आलाप/.test(titleText)) {
+      const isPalta = /palta|पलटा/.test(titleText);
+      const isAlaapTitle = /alaap|आलाप|swar vistar|स्वर विस्तार/.test(titleText);
+      if (!isPalta && isAlaapTitle) {
         sec.remove();
       }
     });
@@ -479,7 +504,7 @@ export function buildPdfExportStage(
 
   // Apply consistent language for metadata labels & section mode badges
   clone.querySelectorAll<HTMLLabelElement>('.meta-label').forEach((label) => {
-    const forId = label.getAttribute('for');
+    const forId = label.getAttribute('for') ?? label.id.replace(/Label$/, '');
     if (!forId) return;
     const localized = formatPdfMetaLabel(forId, settings.language);
     if (localized) {
@@ -583,6 +608,7 @@ function autoFitCellFonts(stage: HTMLElement): void {
     '.avartan-grid .cell-swara, .avartan-grid .cell-lyric',
   );
   cells.forEach((cell) => {
+    if (cell.dataset['autofitDone'] === '1') return;
     const available = cell.clientWidth - 4;
     if (available <= 10) return;
     if (cell.scrollWidth <= available) return;
@@ -596,6 +622,7 @@ function autoFitCellFonts(stage: HTMLElement): void {
 
     cell.style.fontSize = `${fittedPx.toFixed(1)}px`;
     cell.style.letterSpacing = fittedPx < 11 ? '-0.02em' : '';
+    cell.dataset['autofitDone'] = '1';
 
     // Last-resort safety: if still overflowing at min readable size, allow wrapping
     if (cell.scrollWidth > available + 2) {
@@ -646,14 +673,22 @@ function renderHeaderFooterStrip(
   ctx.font = `500 ${fontSizePx}px "Noto Sans Devanagari", "Inter", sans-serif`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = align;
-  ctx.fillText(text, align === 'right' ? canvas.width : 0, canvas.height / 2);
+  ctx.fillText(text, align === 'right' ? canvas.width : 0, canvas.height / 2, canvas.width);
+  const heightMm = canvas.height / pxPerMm;
+  const dataUrl = canvas.toDataURL('image/png');
+  canvas.width = 0;
+  canvas.height = 0;
   return {
-    dataUrl: canvas.toDataURL('image/png'),
-    heightMm: canvas.height / pxPerMm,
+    dataUrl,
+    heightMm,
   };
 }
 
-function buildRunningHeaderText(doc: SwarlipiDocument, language: PdfLanguage = 'en'): string {
+function buildRunningHeaderText(
+  doc: SwarlipiDocument,
+  language: PdfLanguage = 'en',
+  taalDisplayName?: string,
+): string {
   const parts: string[] = [];
   if (doc.meta.title.trim()) parts.push(doc.meta.title.trim());
   if (doc.meta.raga?.trim()) {
@@ -661,13 +696,15 @@ function buildRunningHeaderText(doc: SwarlipiDocument, language: PdfLanguage = '
     parts.push(`${prefix} ${doc.meta.raga.trim()}`);
   }
   if (doc.taal?.id?.trim()) {
-    const taalLabel = doc.taal.id.charAt(0).toUpperCase() + doc.taal.id.slice(1);
+    const rawName = taalDisplayName?.trim() || doc.taal.id;
+    const taalLabel = rawName.charAt(0).toUpperCase() + rawName.slice(1);
     parts.push(taalLabel);
   }
   return parts.join('  •  ');
 }
 
 export interface PdfExportDependencies {
+  taalDisplayName?: string;
   loadHtml2Canvas?: () => Promise<
     (element: HTMLElement, options?: Record<string, unknown>) => Promise<HTMLCanvasElement>
   >;
@@ -675,7 +712,16 @@ export interface PdfExportDependencies {
     new (options: { orientation: PdfOrientation; unit: 'mm'; format: PdfPaperSize }) => {
       internal: { pageSize: { getWidth(): number; getHeight(): number } };
       addPage(): void;
-      addImage(imageData: string, format: string, x: number, y: number, w: number, h: number): void;
+      addImage(
+        imageData: string,
+        format: string,
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        alias?: string,
+        compression?: string,
+      ): void;
       setFontSize(size: number): void;
       setTextColor(r: number, g: number, b: number): void;
       text(
@@ -742,10 +788,13 @@ export async function exportSheetToPdf(
 
     const getForcedBreaks = (root: HTMLElement): number[] => {
       if (!settings.pageBreakAfterMeta) return [];
-      const metaBar = root.querySelector<HTMLElement>('.meta-bar');
-      if (!metaBar) return [];
+      const metaBlock =
+        root.querySelector<HTMLElement>('.metadata-composition-panel') ??
+        root.querySelector<HTMLElement>('.metadata-raga-panel') ??
+        root.querySelector<HTMLElement>('.meta-bar');
+      if (!metaBlock) return [];
       const rootTop = root.getBoundingClientRect().top;
-      const metaBottom = metaBar.getBoundingClientRect().bottom - rootTop;
+      const metaBottom = metaBlock.getBoundingClientRect().bottom - rootTop;
       return metaBottom > 10 ? [metaBottom + 4] : [];
     };
 
@@ -779,11 +828,12 @@ export async function exportSheetToPdf(
     });
 
     const pageHeightPx = (geo.contentHeightMm / geo.contentWidthMm) * containerWidth;
+    const safeProtectedAreas = protectedAreas.filter((a) => a.bottom - a.top <= pageHeightPx);
     const ranges = getPdfPageRanges(
       { width: canvas.width, height: canvas.height },
       containerWidth,
       pageHeightPx,
-      protectedAreas,
+      safeProtectedAreas,
       forcedBreaks,
     );
 
@@ -801,7 +851,7 @@ export async function exportSheetToPdf(
     const pageHeightMm = pdf.internal.pageSize.getHeight();
     const hasNonAscii = (s: string) => /[^\x20-\x7E]/.test(s);
     const headerText = settings.showRunningHeader
-      ? buildRunningHeaderText(doc, settings.language)
+      ? buildRunningHeaderText(doc, settings.language, deps.taalDisplayName)
       : '';
     const footerLabel = settings.showFooter ? settings.footerText.trim() : '';
 
@@ -843,6 +893,8 @@ export async function exportSheetToPdf(
         contentTopMm,
         geo.contentWidthMm,
         renderedHeightMm,
+        undefined,
+        'FAST',
       );
 
       // Footer stamped safely inside bottom margin
@@ -931,15 +983,29 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
             applied.push('pdf-auto-fit');
           }
         }
+        let cleaned = false;
         const cleanup = () => {
+          if (cleaned) return;
+          cleaned = true;
+          if (typeof window !== 'undefined') {
+            window.removeEventListener('afterprint', cleanup);
+            window.removeEventListener('focus', cleanup);
+          }
           if (sheet) {
             applied.forEach((cls) => sheet.classList.remove(cls));
           }
         };
+        if (typeof window !== 'undefined') {
+          window.addEventListener('afterprint', cleanup, { once: true });
+        }
         try {
           window.print();
         } finally {
-          cleanup();
+          if (typeof window !== 'undefined' && 'onafterprint' in window) {
+            window.addEventListener('focus', cleanup, { once: true });
+          } else {
+            cleanup();
+          }
         }
       };
 
@@ -962,10 +1028,12 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
         ctx.toast('Generating PDF…', 'info');
 
         try {
+          const currentDoc = ctx.store.getState();
+          const taalDisplayName = ctx.taals.get(currentDoc.taal.id)?.name;
           const outcome = await exportSheetToPdf(
-            ctx.store.getState(),
+            currentDoc,
             sheet,
-            options.deps,
+            { taalDisplayName, ...options.deps },
             settings,
           );
           if ('empty' in outcome && outcome.empty) {

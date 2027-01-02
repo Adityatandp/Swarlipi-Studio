@@ -115,6 +115,14 @@ export class DocumentStore {
       typeof updaterOrDoc === 'function' ? updaterOrDoc(cloneDocument(this.current)) : updaterOrDoc;
 
     const nextDoc = cloneDocument(nextInput);
+
+    if (mode === 'none') {
+      this.current = nextDoc;
+      this.currentSnapshot = '';
+      this.notify({ historyAction: mode, reason });
+      return cloneDocument(this.current);
+    }
+
     const nextSnap = JSON.stringify(nextDoc);
 
     if (nextSnap === this.currentSnapshot) {

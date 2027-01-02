@@ -113,8 +113,12 @@ export interface SectionNode {
   meta?: Record<string, unknown>;
 }
 
+export type MetaSwaraKey = 'aaroh' | 'avaroh' | 'pakad' | 'vadi' | 'samvadi';
+export type MetaSwaraAstKey = 'aarohAst' | 'avarohAst' | 'pakadAst' | 'vadiAst' | 'samvadiAst';
+
 export interface DocumentMeta {
   title: string;
+  compositionTitle?: string;
   raga: string;
   laya: string;
   composer: string;
@@ -124,6 +128,11 @@ export interface DocumentMeta {
   pakad?: string;
   vadi?: string;
   samvadi?: string;
+  aarohAst?: SwaraInline[];
+  avarohAst?: SwaraInline[];
+  pakadAst?: SwaraInline[];
+  vadiAst?: SwaraInline[];
+  samvadiAst?: SwaraInline[];
   samay?: string;
   form?: string;
   tempoBpm?: number;

@@ -382,8 +382,8 @@
    ========================================================================== */
 
 .metadata-panel {
-  margin-bottom: var(--space-6);
-  padding-bottom: var(--space-5);
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--border-hairline);
 }
 
@@ -392,8 +392,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
 }
 
 .meta-title-input {
@@ -453,6 +453,11 @@
   border-radius: var(--radius-sm);
 }
 
+.meta-select {
+  padding-right: 1.75rem;
+  text-overflow: ellipsis;
+}
+
 .meta-input:focus,
 .meta-select:focus {
   outline: none;
@@ -479,13 +484,98 @@
 }
 
 .meta-details {
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
   border-top: 1px dashed var(--border-subtle);
 }
 
 .meta-details[hidden] {
   display: none;
+}
+
+.meta-details-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.metadata-raga-panel {
+  margin-bottom: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+.pinned-swar-vistar-container {
+  margin-bottom: var(--space-3);
+}
+
+.pinned-swar-vistar-container[hidden] {
+  display: none;
+}
+
+.swar-vistar-restore-bar {
+  display: flex;
+  justify-content: flex-start;
+  padding: 0.1rem 0;
+}
+
+.swar-vistar-restore-btn {
+  color: var(--accent-maroon);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-parchment);
+}
+
+.swar-vistar-restore-btn:hover {
+  border-color: var(--accent-maroon);
+  background: var(--accent-maroon-soft);
+}
+
+.metadata-composition-panel {
+  margin-top: var(--space-1);
+  margin-bottom: var(--space-3);
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-top: 1.5px solid var(--border-subtle);
+}
+
+.meta-composition-title-row {
+  margin-bottom: var(--space-2);
+}
+
+.meta-composition-title-input {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  padding: 0.15rem 0.4rem;
+  font-family: var(--font-deva);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  color: var(--accent-maroon);
+  text-align: center;
+  outline: none;
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+
+.meta-composition-title-input::placeholder {
+  color: var(--ink-placeholder);
+  font-weight: 500;
+}
+
+.meta-composition-title-input:focus {
+  border-color: var(--accent-maroon);
+  background: var(--bg-elevated);
+}
+
+.meta-grid-composition {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.meta-prefs-row {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--border-hairline);
 }
 
 .meta-grid-wide {
@@ -494,6 +584,36 @@
 
 .meta-field-span-2 {
   grid-column: span 2;
+}
+
+.meta-field-span-4 {
+  grid-column: 1 / -1;
+}
+
+.meta-swara-input {
+  display: block;
+  min-height: 2.85rem;
+  padding: 0.72em 0.65rem 0.62em;
+  font-family: var(--font-deva);
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  cursor: text;
+}
+
+.meta-swara-input:empty::before {
+  content: attr(data-placeholder);
+  color: var(--ink-placeholder);
+  font-weight: 400;
+  pointer-events: none;
+}
+
+.meta-swara-input.selected {
+  background-color: var(--bg-cell-selected);
+  border-color: var(--accent-maroon);
+  box-shadow: 0 0 0 2px rgba(122, 31, 45, 0.14);
 }
 
 /* ==========================================================================
@@ -530,9 +650,20 @@
   min-width: 0;
 }
 
+.section-block-num {
+  flex: 0 0 auto;
+  font-family: var(--font-deva);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--accent-maroon);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
 .section-title-input {
-  flex: 1 1 auto;
-  min-width: 140px;
+  flex: 0 1 auto;
+  field-sizing: content;
+  min-width: 110px;
   max-width: 420px;
   padding: 0.24rem 0.45rem;
   margin-left: -0.45rem;
@@ -588,6 +719,10 @@
   position: relative;
 }
 
+.line-row.is-freeform-row {
+  align-items: center;
+}
+
 .line-row-content {
   flex: 1 1 auto;
   min-width: 0;
@@ -601,6 +736,12 @@
   gap: 2px;
   opacity: 0.45;
   transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.line-row.is-freeform-row > .line-actions {
+  flex-direction: row;
+  align-items: center;
+  gap: 3px;
 }
 
 .line-row:hover .line-actions,

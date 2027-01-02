@@ -1,13 +1,17 @@
 import {
   countTruncatedBeats,
   resizeDocumentTaal,
-  SA_KEY_OPTIONS,
   type DocumentMeta,
   type DocumentStore,
+  type MetaSwaraAstKey,
+  type MetaSwaraKey,
   type SwarlipiDocument,
   type TaalRegistry,
   type ToastKind,
 } from '../core';
+import { renderAstToContainer } from '../editor/astRenderer';
+import type { CellController } from '../editor/cellController';
+import { parsePlainTextToAst } from '../editor/domToAst';
 import { RUPAK_NOTATION_NOTE } from '../plugins/builtin-taals';
 import { clearNode, el } from './dom';
 import { icon } from './icons';
@@ -18,6 +22,7 @@ export interface MetadataBarOptions {
   taals: TaalRegistry;
   modal: ModalManager;
   toast: (message: string, kind?: ToastKind) => void;
+  cellController?: CellController;
 }
 
 const FORM_OPTIONS = [
@@ -36,13 +41,16 @@ const FORM_OPTIONS = [
   'Alankar / Practice',
 ];
 
-type StringMetaKey = Exclude<keyof DocumentMeta, 'tempoBpm' | 'createdAt' | 'updatedAt'>;
+type StringMetaKey = Exclude<
+  keyof DocumentMeta,
+  'tempoBpm' | 'createdAt' | 'updatedAt' | MetaSwaraAstKey
+>;
 
 /**
  * Composition metadata bar:
- * - Title, Raga, Taal dropdown (all 14 built-in taals + Rupak note), Laya, Composer
+ * - Title, Raga, Taal dropdown (all 14 built-in taals + Rupak note), Laya, Composer, Form/Genre, BPM
  * - View toggles: Theka bols row, Split 8+8 view, Notation Legend
- * - Collapsible extended Raga metadata strip (Thaat, Aaroh, Avaroh, Pakad, Vadi/Samvadi, Samay, Form, Scale/Sa, BPM)
+ * - Collapsible extended Raga metadata strip (Thaat, Samay, plus full Bhatkhande swara AST editors for Vadi, Samvadi, Aaroh, Avaroh, Pakad)
  * - Every `<label>` has matching `for` attribute (accessibility fix)
  * - Mirrored `.meta-value-print` `.print-only` wrapped text spans (fixes A8 clipping in PDF/print!)
  * - Undo-tracked edits with `groupKey` coalescing & blur flush (fixes Bug #7!)
@@ -50,14 +58,18 @@ type StringMetaKey = Exclude<keyof DocumentMeta, 'tempoBpm' | 'createdAt' | 'upd
  */
 export class MetadataBar {
   readonly element: HTMLElement;
+  readonly compositionHeaderElement: HTMLElement;
 
   private readonly store: DocumentStore;
   private readonly taals: TaalRegistry;
   private readonly modal: ModalManager;
   private readonly toast: (message: string, kind?: ToastKind) => void;
+  private readonly cellController?: CellController;
 
   private readonly titleInput: HTMLInputElement;
   private readonly titlePrint: HTMLElement;
+  private readonly compositionTitleInput: HTMLInputElement;
+  private readonly compositionTitlePrint: HTMLElement;
   private readonly taalSelect: HTMLSelectElement;
   private readonly taalPrint: HTMLElement;
   private readonly rupakHint: HTMLElement;
@@ -69,10 +81,9 @@ export class MetadataBar {
 
   private readonly stringInputs = new Map<StringMetaKey, HTMLInputElement>();
   private readonly stringPrints = new Map<StringMetaKey, HTMLElement>();
+  private readonly swaraMetaEditors = new Map<MetaSwaraKey, HTMLElement>();
   private readonly formSelect: HTMLSelectElement;
   private readonly formPrint: HTMLElement;
-  private readonly keySelect: HTMLSelectElement;
-  private readonly keyPrint: HTMLElement;
   private readonly bpmInput: HTMLInputElement;
   private readonly bpmPrint: HTMLElement;
 
@@ -81,19 +92,20 @@ export class MetadataBar {
     this.taals = options.taals;
     this.modal = options.modal;
     this.toast = options.toast;
+    this.cellController = options.cellController;
 
-    // Title row
+    // Block 1 — Raga Name / Sheet Title row
     const titleLabel = el('label', {
       htmlFor: 'metaTitle',
       className: 'sr-only',
-      text: 'Composition title',
+      text: 'Raga name / sheet title',
     });
     this.titleInput = el('input', {
       id: 'metaTitle',
       type: 'text',
       className: 'meta-title-input meta-control-interactive',
       lang: 'hi',
-      placeholder: 'Untitled Bandish / Composition…',
+      placeholder: 'Raga Name / Title…',
       on: {
         input: () => this.updateStringMeta('title', this.titleInput.value),
         blur: () => this.store.flushHistoryGroup(),
@@ -105,6 +117,30 @@ export class MetadataBar {
     });
     this.stringInputs.set('title', this.titleInput);
     this.stringPrints.set('title', this.titlePrint);
+
+    // Block 2 — Bandish / Composition Title row
+    const compTitleLabel = el('label', {
+      htmlFor: 'metaCompositionTitle',
+      className: 'sr-only',
+      text: 'Bandish or composition title',
+    });
+    this.compositionTitleInput = el('input', {
+      id: 'metaCompositionTitle',
+      type: 'text',
+      className: 'meta-composition-title-input meta-control-interactive',
+      lang: 'hi',
+      placeholder: 'Bandish / Composition Title…',
+      on: {
+        input: () => this.updateStringMeta('compositionTitle', this.compositionTitleInput.value),
+        blur: () => this.store.flushHistoryGroup(),
+      },
+    });
+    this.compositionTitlePrint = el('h2', {
+      className: 'meta-value-print print-only meta-composition-title-print',
+      lang: 'hi',
+    });
+    this.stringInputs.set('compositionTitle', this.compositionTitleInput);
+    this.stringPrints.set('compositionTitle', this.compositionTitlePrint);
 
     // Core grid fields
     const ragaField = this.buildTextField(
@@ -318,22 +354,6 @@ export class MetadataBar {
     });
     this.formPrint = el('span', { className: 'meta-value-print print-only' });
 
-    this.keySelect = el('select', {
-      id: 'metaKeySa',
-      className: 'meta-select meta-control-interactive',
-      on: {
-        change: () => {
-          this.updateStringMeta('keySa', this.keySelect.value);
-          this.store.flushHistoryGroup();
-        },
-      },
-      children: [
-        el('option', { value: '', text: '— Select Sa —' }),
-        ...SA_KEY_OPTIONS.map((opt) => el('option', { value: opt.key, text: opt.label })),
-      ],
-    });
-    this.keyPrint = el('span', { className: 'meta-value-print print-only' });
-
     this.bpmInput = el('input', {
       id: 'metaBpm',
       type: 'number',
@@ -347,84 +367,104 @@ export class MetadataBar {
     });
     this.bpmPrint = el('span', { className: 'meta-value-print print-only' });
 
+    const formField = el('div', {
+      className: 'meta-field',
+      children: [
+        el('label', { htmlFor: 'metaForm', className: 'meta-label', text: 'Form / Genre' }),
+        this.formSelect,
+        this.formPrint,
+      ],
+    });
+    const bpmField = el('div', {
+      className: 'meta-field',
+      children: [
+        el('label', { htmlFor: 'metaBpm', className: 'meta-label', text: 'BPM' }),
+        this.bpmInput,
+        this.bpmPrint,
+      ],
+    });
+
     this.detailsPanel.appendChild(
       el('div', {
         className: 'meta-grid meta-grid-wide',
         children: [
+          ragaField,
           this.buildTextField('metaThaat', 'Thaat', 'thaat', 'e.g. Kalyan'),
-          this.buildTextField('metaVadi', 'Vadi', 'vadi', 'e.g. Ga (ग)', true),
-          this.buildTextField('metaSamvadi', 'Samvadi', 'samvadi', 'e.g. Ni (नि)', true),
-          this.buildTextField('metaSamay', 'Samay (Time)', 'samay', 'e.g. 1st Prahar of night'),
-          el('div', {
-            className: 'meta-field',
-            children: [
-              el('label', { htmlFor: 'metaForm', className: 'meta-label', text: 'Form / Genre' }),
-              this.formSelect,
-              this.formPrint,
-            ],
-          }),
-          el('div', {
-            className: 'meta-field',
-            children: [
-              el('label', { htmlFor: 'metaKeySa', className: 'meta-label', text: 'Scale / Sa' }),
-              this.keySelect,
-              this.keyPrint,
-            ],
-          }),
-          el('div', {
-            className: 'meta-field',
-            children: [
-              el('label', { htmlFor: 'metaBpm', className: 'meta-label', text: 'BPM' }),
-              this.bpmInput,
-              this.bpmPrint,
-            ],
-          }),
           this.buildTextField(
+            'metaSamay',
+            'Samay (Time)',
+            'samay',
+            'e.g. 1st Prahar of night',
+            false,
+            'meta-field-span-2',
+          ),
+          this.buildSwaraMetaField('metaVadi', 'Vadi', 'vadi', 'e.g. ग'),
+          this.buildSwaraMetaField('metaSamvadi', 'Samvadi', 'samvadi', 'e.g. नि'),
+          this.buildSwaraMetaField(
             'metaAaroh',
             'Aaroh',
             'aaroh',
             'e.g. नि़ रे ग म॑ ध नि सां',
-            true,
             'meta-field-span-2',
           ),
-          this.buildTextField(
+          this.buildSwaraMetaField(
             'metaAvaroh',
             'Avaroh',
             'avaroh',
             'e.g. सां नि ध प म॑ ग रे सा',
-            true,
             'meta-field-span-2',
           ),
-          this.buildTextField(
+          this.buildSwaraMetaField(
             'metaPakad',
             'Pakad',
             'pakad',
             'e.g. नि़ रे ग, म॑ प, ग रे, नि़ रे सा',
-            true,
             'meta-field-span-2',
           ),
         ],
       }),
     );
 
+    // Block 1 — Top Raga Header & collapsible Raga Details (toggle directly above panel!)
     this.element = el('section', {
-      className: 'metadata-panel',
-      attrs: { 'aria-label': 'Composition metadata' },
+      className: 'metadata-panel metadata-raga-panel',
+      attrs: { 'aria-label': 'Raga details' },
       children: [
         el('div', {
           className: 'meta-title-row',
           children: [titleLabel, this.titleInput, this.titlePrint],
         }),
         el('div', {
-          className: 'meta-grid',
-          children: [ragaField, taalField, layaField, composerField],
+          className: 'meta-details-section',
+          children: [
+            el('div', {
+              className: 'meta-actions-row',
+              children: [this.detailsToggle],
+            }),
+            this.detailsPanel,
+          ],
+        }),
+      ],
+    });
+
+    // Block 2 — Bandish / Composition Title & Performance Header (sits right above Sthayi grid)
+    this.compositionHeaderElement = el('section', {
+      className: 'metadata-panel metadata-composition-panel pdf-protect',
+      attrs: { 'aria-label': 'Bandish and composition details' },
+      children: [
+        el('div', {
+          className: 'meta-composition-title-row',
+          children: [compTitleLabel, this.compositionTitleInput, this.compositionTitlePrint],
+        }),
+        el('div', {
+          className: 'meta-grid meta-grid-composition',
+          children: [taalField, layaField, formField, bpmField, composerField],
         }),
         this.rupakHint,
         el('div', {
-          className: 'meta-actions-row',
-          children: [this.detailsToggle, prefsBar],
+          className: 'meta-prefs-row no-print',
+          children: [prefsBar],
         }),
-        this.detailsPanel,
       ],
     });
   }
@@ -477,22 +517,82 @@ export class MetadataBar {
     }
     this.formPrint.textContent = formVal;
 
-    const keyVal = doc.meta.keySa ?? '';
-    if (activeEl !== this.keySelect) {
-      this.keySelect.value = keyVal;
-    }
-    const keyOpt = SA_KEY_OPTIONS.find((o) => o.key === keyVal);
-    this.keyPrint.textContent = keyOpt ? keyOpt.label : keyVal;
-
     const bpmStr = doc.meta.tempoBpm !== undefined ? String(doc.meta.tempoBpm) : '';
     if (activeEl !== this.bpmInput) {
       this.bpmInput.value = bpmStr;
     }
     this.bpmPrint.textContent = bpmStr ? `${bpmStr} BPM` : '';
 
+    for (const [key, editorEl] of this.swaraMetaEditors.entries()) {
+      editorEl.lang = doc.script === 'deva' ? 'hi' : 'en';
+      if (activeEl === editorEl) {
+        continue;
+      }
+      const astKey = `${key}Ast` as MetaSwaraAstKey;
+      const ast = doc.meta[astKey];
+      if (ast && ast.length > 0) {
+        renderAstToContainer(editorEl, ast);
+      } else {
+        const legacy = doc.meta[key] ?? '';
+        if (legacy) {
+          renderAstToContainer(editorEl, parsePlainTextToAst(legacy));
+        } else {
+          clearNode(editorEl);
+        }
+      }
+    }
+
     this.thekaToggle.checked = Boolean(doc.preferences?.showThekaRow);
     this.splitToggle.checked = Boolean(doc.preferences?.compactSplit16);
     this.legendToggle.checked = doc.preferences?.showNotationLegend !== false;
+  }
+
+  private buildSwaraMetaField(
+    id: string,
+    labelText: string,
+    key: MetaSwaraKey,
+    placeholder: string,
+    extraClass?: string,
+  ): HTMLElement {
+    const labelId = `${id}Label`;
+    const editorEl = el('div', {
+      id,
+      className: 'meta-input meta-swara-input',
+      lang: 'hi',
+      attrs: {
+        contenteditable: 'true',
+        role: 'textbox',
+        'aria-multiline': 'false',
+        'aria-labelledby': labelId,
+        'data-placeholder': placeholder,
+        'data-meta-key': key,
+        spellcheck: 'false',
+      },
+    });
+    if (this.cellController) {
+      this.cellController.bindCell(editorEl, {
+        sectionId: '__meta__',
+        rowId: key,
+        beatIndex: 0,
+        field: 'swaras',
+        mode: 'meta',
+        metaKey: key,
+      });
+    }
+    this.swaraMetaEditors.set(key, editorEl);
+
+    const labelEl = el('span', {
+      id: labelId,
+      className: 'meta-label',
+      text: labelText,
+      style: { cursor: 'pointer' },
+      on: { click: () => editorEl.focus() },
+    });
+
+    return el('div', {
+      className: extraClass ? `meta-field ${extraClass}` : 'meta-field',
+      children: [labelEl, editorEl],
+    });
   }
 
   private buildTextField(

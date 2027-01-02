@@ -460,6 +460,7 @@ function validateMeta(
     }
   }
   const optionalStringKeys = [
+    'compositionTitle',
     'thaat',
     'aaroh',
     'avaroh',
@@ -499,6 +500,16 @@ function validateMeta(
     const val = raw[key];
     if (typeof val === 'string') {
       meta[key] = val;
+    }
+  }
+  const optionalAstKeys = ['aarohAst', 'avarohAst', 'pakadAst', 'vadiAst', 'samvadiAst'] as const;
+  for (const key of optionalAstKeys) {
+    if (raw[key] !== undefined) {
+      const res = validateInlineArray(raw[key], `Document meta.${key}`, 0);
+      if (!res.ok) {
+        return res;
+      }
+      meta[key] = res.nodes;
     }
   }
   if (typeof raw['tempoBpm'] === 'number') {
@@ -742,7 +753,13 @@ export function validateV2Document(raw: unknown, taals: TaalValidatorLookup): Va
 
   if (isPlainObject(raw['preferences'])) {
     const safePrefs = copySafeRecord(raw['preferences']);
-    const boolKeys = ['showThekaRow', 'split16View', 'showLegend'] as const;
+    const boolKeys = [
+      'showThekaRow',
+      'compactSplit16',
+      'showNotationLegend',
+      'split16View',
+      'showLegend',
+    ] as const;
     for (const key of boolKeys) {
       if (key in safePrefs && typeof safePrefs[key] !== 'boolean') {
         delete safePrefs[key];

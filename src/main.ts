@@ -227,13 +227,6 @@ export function createStudioApp(
     onOpenShortcuts: () => openShortcutsModal(modalManager, commands),
   });
 
-  const metadataBar = new MetadataBar({
-    store,
-    taals,
-    modal: modalManager,
-    toast,
-  });
-
   let sheetRoot: HTMLElement | null = null;
   const cellController = new CellController({
     store,
@@ -242,6 +235,14 @@ export function createStudioApp(
     getRoot: () => sheetRoot,
   });
   cellControllerRef = cellController;
+
+  const metadataBar = new MetadataBar({
+    store,
+    taals,
+    modal: modalManager,
+    toast,
+    cellController,
+  });
 
   const gridView = new GridView({
     store,
@@ -267,7 +268,12 @@ export function createStudioApp(
 
   const sheetPaper = el('article', {
     className: 'sheet-paper',
-    children: [metadataBar.element, gridView.element],
+    children: [
+      metadataBar.element,
+      gridView.pinnedTopElement,
+      metadataBar.compositionHeaderElement,
+      gridView.element,
+    ],
   });
   sheetRoot = sheetPaper;
 
@@ -383,6 +389,10 @@ export function createStudioApp(
     metadataBar.syncFromDocument(doc);
 
     const isMetaEdit = meta.reason.startsWith('meta:');
+    if (meta.reason === 'pref:legend') {
+      gridView.setLegendVisible(doc.preferences?.showNotationLegend !== false);
+      return;
+    }
     const shouldSkipGridRender = isMetaEdit || NON_GRID_RERENDER_REASONS.has(meta.reason);
 
     if (

@@ -1,7 +1,10 @@
+import { astToUnicodeText } from './ast';
 import type {
   AvartanNode,
   BeatCell,
+  DocumentMeta,
   FreeformLine,
+  MetaSwaraAstKey,
   NoteNode,
   ScriptMode,
   SectionNode,
@@ -222,6 +225,29 @@ function transliterateSection(section: SectionNode, script: ScriptMode): Section
   return next;
 }
 
+const META_SWARA_FIELD_PAIRS: ReadonlyArray<
+  readonly [MetaSwaraAstKey, 'aaroh' | 'avaroh' | 'pakad' | 'vadi' | 'samvadi']
+> = [
+  ['aarohAst', 'aaroh'],
+  ['avarohAst', 'avaroh'],
+  ['pakadAst', 'pakad'],
+  ['vadiAst', 'vadi'],
+  ['samvadiAst', 'samvadi'],
+];
+
+function transliterateMeta(meta: DocumentMeta, script: ScriptMode): DocumentMeta {
+  const next: DocumentMeta = { ...meta };
+  for (const [astKey, textKey] of META_SWARA_FIELD_PAIRS) {
+    const ast = meta[astKey];
+    if (ast && ast.length > 0) {
+      const converted = transliterateAst(ast, script);
+      next[astKey] = converted;
+      next[textKey] = astToUnicodeText(converted, script);
+    }
+  }
+  return next;
+}
+
 /**
  * Non-destructively transliterate an entire `SwarlipiDocument` to `script`,
  * preserving every alteration, octave, kan position, group, meend, ornament, and lyric.
@@ -230,6 +256,7 @@ export function transliterateDocument(doc: SwarlipiDocument, script: ScriptMode)
   return {
     ...doc,
     script,
+    meta: transliterateMeta(doc.meta, script),
     sections: doc.sections.map((section) => transliterateSection(section, script)),
   };
 }

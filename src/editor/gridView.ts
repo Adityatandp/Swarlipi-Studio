@@ -31,19 +31,23 @@ export interface SectionPreset {
   readonly id: string;
   readonly label: string;
   readonly mode: SectionMode;
+  readonly numbered?: boolean;
+  readonly pinnedTop?: boolean;
+}
+
+export function isSwarVistarSection(section: SectionNode): boolean {
+  if (section.meta?.['pinnedTop'] === true) return true;
+  if (section.mode !== 'freeform') return false;
+  return /स्वर विस्तार|swar vistar/i.test(section.title);
 }
 
 export const SECTION_PRESETS: readonly SectionPreset[] = [
+  { id: 'swar-vistar', label: 'स्वर विस्तार (Swar Vistar)', mode: 'freeform', pinnedTop: true },
+  { id: 'palta', label: 'पलटा (Palta)', mode: 'freeform' },
   { id: 'sthayi', label: 'स्थायी (Sthayi)', mode: 'metered' },
   { id: 'antara', label: 'अंतरा (Antara)', mode: 'metered' },
-  { id: 'sanchari', label: 'संचारी (Sanchari)', mode: 'metered' },
-  { id: 'abhog', label: 'आभोग (Abhog)', mode: 'metered' },
-  { id: 'mukhda', label: 'मुखड़ा (Mukhda)', mode: 'metered' },
-  { id: 'alaap', label: 'आलाप (Alaap)', mode: 'freeform' },
+  { id: 'alaap-taal', label: 'आलाप — तालबद्ध (Aalap with Taal)', mode: 'metered', numbered: true },
   { id: 'taan', label: 'तान (Taan)', mode: 'metered' },
-  { id: 'toda', label: 'तोड़ा (Toda)', mode: 'metered' },
-  { id: 'tihai', label: 'तिहाई (Tihai)', mode: 'metered' },
-  { id: 'alankar', label: 'अलंकार (Alankar)', mode: 'metered' },
 ];
 
 export interface GridViewOptions {
@@ -89,6 +93,7 @@ function shortSectionName(title: string): string {
  */
 export class GridView {
   readonly element: HTMLElement;
+  readonly pinnedTopElement: HTMLElement;
   private readonly sectionsContainer: HTMLElement;
   private readonly addSectionBar: HTMLElement;
   private readonly legendContainer: HTMLElement;
@@ -106,6 +111,10 @@ export class GridView {
     this.toast = options.toast;
     this.onConfirmDeleteSection = options.onConfirmDeleteSection;
 
+    this.pinnedTopElement = el('div', {
+      className: 'pinned-swar-vistar-container sections-container',
+      hidden: true,
+    });
     this.sectionsContainer = el('div', { className: 'sections-container' });
     this.addSectionBar = this.buildAddSectionBar();
     this.legendContainer = this.buildNotationLegend();
@@ -118,6 +127,10 @@ export class GridView {
     this.disposeOverlayObserver = observeMeendOverlays(this.sectionsContainer);
   }
 
+  setLegendVisible(visible: boolean): void {
+    this.legendContainer.hidden = !visible;
+  }
+
   render(doc: SwarlipiDocument): void {
     this.cellController.resetTransientState();
     const taal = resolveActiveTaal(doc, this.taals);
@@ -125,17 +138,70 @@ export class GridView {
     const split16 = Boolean(doc.preferences?.compactSplit16);
     const showLegend = doc.preferences?.showNotationLegend !== false;
 
+    clearNode(this.pinnedTopElement);
     clearNode(this.sectionsContainer);
+
+    const pinnedIndices = new Set<number>();
+    doc.sections.forEach((section, idx) => {
+      if (isSwarVistarSection(section)) {
+        pinnedIndices.add(idx);
+      }
+    });
+    const firstNonPinnedIdx = doc.sections.findIndex((_, idx) => !pinnedIndices.has(idx));
+
+    let aalapBlockSeq = 0;
     doc.sections.forEach((section, secIndex) => {
-      const sectionEl = this.renderSection(section, secIndex, doc, taal, showTheka, split16);
-      this.sectionsContainer.appendChild(sectionEl);
+      const isPinned = pinnedIndices.has(secIndex);
+      const isNumberedAalap =
+        section.mode === 'metered' &&
+        (section.meta?.['numbered'] === true || /आलाप|alaap/i.test(section.title));
+      const blockNumber = isNumberedAalap ? ++aalapBlockSeq : undefined;
+      const sectionEl = this.renderSection(
+        section,
+        secIndex,
+        doc,
+        taal,
+        showTheka,
+        split16,
+        isPinned,
+        secIndex === firstNonPinnedIdx,
+        blockNumber,
+      );
+      if (isPinned) {
+        this.pinnedTopElement.appendChild(sectionEl);
+      } else {
+        this.sectionsContainer.appendChild(sectionEl);
+      }
     });
 
+    if (pinnedIndices.size === 0) {
+      const swarVistarPreset = SECTION_PRESETS.find((p) => p.id === 'swar-vistar');
+      if (swarVistarPreset) {
+        this.pinnedTopElement.appendChild(
+          el('div', {
+            className: 'swar-vistar-restore-bar no-print',
+            children: [
+              el('button', {
+                type: 'button',
+                className: 'btn btn-ghost btn-sm swar-vistar-restore-btn',
+                dataset: { restorePreset: 'swar-vistar' },
+                on: { click: () => this.addSection(swarVistarPreset) },
+                children: [icon('plus', { size: 13 }), `Add ${swarVistarPreset.label}`],
+              }),
+            ],
+          }),
+        );
+      }
+      this.pinnedTopElement.hidden = false;
+    } else {
+      this.pinnedTopElement.hidden = false;
+    }
     this.legendContainer.hidden = !showLegend;
+    this.cellController.rebindActiveCell(this.element);
   }
 
   private buildAddSectionBar(): HTMLElement {
-    const presetButtons = SECTION_PRESETS.map((preset) =>
+    const presetButtons = SECTION_PRESETS.filter((preset) => !preset.pinnedTop).map((preset) =>
       el('button', {
         type: 'button',
         className: 'btn btn-secondary btn-sm',
@@ -197,6 +263,9 @@ export class GridView {
     taal: TaalDefinition,
     showTheka: boolean,
     split16: boolean,
+    isPinned = false,
+    isFirstNonPinned = false,
+    blockNumber?: number,
   ): HTMLElement {
     const titleLabel = shortSectionName(section.title);
 
@@ -246,12 +315,24 @@ export class GridView {
       text: section.mode === 'freeform' ? 'Free-time (Anibaddha)' : `${taal.beats} matras`,
     });
 
+    const titleGroupChildren: Array<HTMLElement | string> = [];
+    if (blockNumber !== undefined) {
+      titleGroupChildren.push(
+        el('span', {
+          className: 'section-block-num',
+          text: `${blockNumber}.`,
+          attrs: { 'aria-hidden': 'true' },
+        }),
+      );
+    }
+    titleGroupChildren.push(titleInput, titlePrint, modeBadge);
+
     const header = el('div', {
       className: 'section-header',
       children: [
         el('div', {
           className: 'section-title-group',
-          children: [titleInput, titlePrint, modeBadge],
+          children: titleGroupChildren,
         }),
         el('div', {
           className: 'section-actions no-print',
@@ -266,8 +347,8 @@ export class GridView {
             el('button', {
               type: 'button',
               className: 'btn btn-ghost btn-icon btn-sm',
-              title: 'Move section up',
-              disabled: secIndex === 0,
+              title: isPinned ? 'Swar Vistar is fixed below Raga details' : 'Move section up',
+              disabled: isPinned || isFirstNonPinned || secIndex === 0,
               attrs: { 'aria-label': `Move ${titleLabel} section up` },
               on: { click: () => this.moveSection(section.id, -1) },
               children: [icon('arrowUp', { size: 14 })],
@@ -275,8 +356,8 @@ export class GridView {
             el('button', {
               type: 'button',
               className: 'btn btn-ghost btn-icon btn-sm',
-              title: 'Move section down',
-              disabled: secIndex === doc.sections.length - 1,
+              title: isPinned ? 'Swar Vistar is fixed below Raga details' : 'Move section down',
+              disabled: isPinned || secIndex === doc.sections.length - 1,
               attrs: { 'aria-label': `Move ${titleLabel} section down` },
               on: { click: () => this.moveSection(section.id, 1) },
               children: [icon('arrowDown', { size: 14 })],
@@ -401,7 +482,10 @@ export class GridView {
         contenteditable: 'true',
         role: 'textbox',
         'aria-multiline': 'false',
-        'aria-label': `${secLabel}, Alaap line ${num}, swara`,
+        'aria-label': `${secLabel}, line ${num}, swara`,
+        'data-placeholder': isSwarVistarSection(section)
+          ? 'Write Swar Vistar notes here…'
+          : 'Write swaras here…',
         spellcheck: 'false',
         'data-section-id': section.id,
         'data-row-id': line.id,
@@ -448,7 +532,7 @@ export class GridView {
     });
 
     return el('div', {
-      className: 'line-row',
+      className: 'line-row is-freeform-row',
       dataset: { rowId: line.id },
       children: [content, this.renderLineActions(section, line.id, lineIdx, totalLines)],
     });
@@ -464,25 +548,43 @@ export class GridView {
     showTheka: boolean,
     split16: boolean,
   ): HTMLElement {
-    const content = el('div', { className: 'line-row-content avartan-block pdf-protect' });
+    const isLastAvartan = avIdx === totalLines - 1;
+    const content = el('div', {
+      className: [
+        'line-row-content',
+        'avartan-block',
+        'pdf-protect',
+        isLastAvartan ? 'is-khand-end' : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    });
     const shouldSplit = split16 && taal.beats >= 12;
 
     const clipSpans = (spans: AvartanNode['meendSpans'], halfStart: number, halfEnd: number) =>
       spans
         ? spans
             .filter((s) => s.endBeat >= halfStart && s.startBeat < halfEnd)
-            .map((s) => ({
-              ...s,
-              startBeat: Math.max(s.startBeat, halfStart) - halfStart,
-              endBeat: Math.min(s.endBeat, halfEnd - 1) - halfStart,
-            }))
-            .filter((s) => s.endBeat > s.startBeat)
+            .map((s) => {
+              const startBeat = Math.max(s.startBeat, halfStart) - halfStart;
+              const endBeat = Math.min(s.endBeat, halfEnd - 1) - halfStart;
+              const continuesLeft = s.startBeat < halfStart;
+              const continuesRight = s.endBeat >= halfEnd;
+              return {
+                ...s,
+                startBeat,
+                endBeat,
+                ...(continuesLeft ? { continuesLeft: true } : {}),
+                ...(continuesRight ? { continuesRight: true } : {}),
+              };
+            })
+            .filter((s) => s.endBeat > s.startBeat || s.continuesLeft || s.continuesRight)
         : undefined;
 
     if (shouldSplit) {
       const splitWrap = el('div', { className: 'avartan-split' });
       const firstHalfCount = Math.ceil(taal.beats / 2);
-      const renderSplitHalf = (halfStart: number, halfEnd: number) => {
+      const renderSplitHalf = (halfStart: number, halfEnd: number, isFinalHalf: boolean) => {
         const wrapper = this.buildGridChunk(
           section,
           av,
@@ -493,6 +595,9 @@ export class GridView {
           taal,
           showTheka,
         );
+        if (isLastAvartan && isFinalHalf) {
+          wrapper.classList.add('has-khand-end');
+        }
         const overlaySpans: AvartanOverlaySpans = {
           meendSpans: clipSpans(av.meendSpans, halfStart, halfEnd),
           groupSpans: clipSpans(av.groupSpans, halfStart, halfEnd),
@@ -507,12 +612,15 @@ export class GridView {
         scroll.appendChild(wrapper);
         return scroll;
       };
-      splitWrap.appendChild(renderSplitHalf(0, firstHalfCount));
-      splitWrap.appendChild(renderSplitHalf(firstHalfCount, taal.beats));
+      splitWrap.appendChild(renderSplitHalf(0, firstHalfCount, false));
+      splitWrap.appendChild(renderSplitHalf(firstHalfCount, taal.beats, true));
       content.appendChild(splitWrap);
     } else {
       const scroll = el('div', { className: 'avartan-scroll' });
       const wrapper = this.buildGridChunk(section, av, avIdx, 0, taal.beats, doc, taal, showTheka);
+      if (isLastAvartan) {
+        wrapper.classList.add('has-khand-end');
+      }
       const overlaySpans: AvartanOverlaySpans = {
         meendSpans: av.meendSpans,
         groupSpans: av.groupSpans,
@@ -662,15 +770,35 @@ export class GridView {
 
   private addSection(preset: SectionPreset): void {
     const doc = this.store.getState();
+    if (preset.pinnedTop) {
+      const existing = doc.sections.find((s) => isSwarVistarSection(s));
+      if (existing) {
+        const targetEl = this.pinnedTopElement.querySelector<HTMLElement>('.freeform-line');
+        targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetEl?.focus();
+        this.toast('Swar Vistar is already above Bandish — use + Add Line to expand it.', 'info');
+        return;
+      }
+    }
     const taal = resolveActiveTaal(doc, this.taals);
     const nextSec = createSection(preset.label, taal.beats, {
       mode: preset.mode,
       avartanCount: 1,
       freeformLineCount: 1,
     });
+    if (preset.numbered) {
+      nextSec.meta = { ...nextSec.meta, numbered: true };
+    }
+    if (preset.pinnedTop) {
+      nextSec.meta = { ...nextSec.meta, pinnedTop: true };
+    }
     this.store.dispatch(
       (next) => {
-        next.sections.push(nextSec);
+        if (preset.pinnedTop) {
+          next.sections.unshift(nextSec);
+        } else {
+          next.sections.push(nextSec);
+        }
         next.meta.updatedAt = new Date().toISOString();
         return next;
       },
@@ -685,9 +813,14 @@ export class GridView {
         const idx = doc.sections.findIndex((s) => s.id === sectionId);
         const target = idx + delta;
         if (idx === -1 || target < 0 || target >= doc.sections.length) return doc;
+        const moving = doc.sections[idx];
+        const displaced = doc.sections[target];
+        if (!moving || !displaced) return doc;
+        if (isSwarVistarSection(moving) || isSwarVistarSection(displaced)) return doc;
         const [item] = doc.sections.splice(idx, 1);
         if (item) {
           doc.sections.splice(target, 0, item);
+          doc.meta.updatedAt = new Date().toISOString();
         }
         return doc;
       },
