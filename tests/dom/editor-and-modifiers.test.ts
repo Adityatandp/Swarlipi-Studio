@@ -839,4 +839,128 @@ describe('Swarlipi Studio M3 — AST-Backed Editor, Modifiers, Accessibility & S
     clickButton('#btnMod_komal');
     expect(document.querySelector('.toast-message')?.textContent).toContain('achal');
   });
+
+  it('commits dirty cell before script switch and before Redo (PR #4)', () => {
+    const beat0 = getBeatSwara(0);
+    beat0.focus();
+    beat0.textContent = 'रे';
+    beat0.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+
+    // Switching script without blurring commits dirty cell and transliterates it
+    clickButton('button[data-script="roman"]');
+    expect(app.store.getState().script).toBe('roman');
+    expect(app.store.getState().sections[0]?.avartans[0]?.beats[0]?.swaras[0]).toMatchObject({
+      raw: 'Re',
+    });
+
+    // Undo script switch, then dirty cell again and trigger Redo without blurring
+    clickButton('#btnUndo');
+    expect(app.store.getState().script).toBe('deva');
+
+    const beat1 = getBeatSwara(1);
+    beat1.focus();
+    beat1.textContent = 'ग';
+    beat1.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+
+    clickButton('#btnRedo');
+    // Committing dirty cell cleared redo tail and preserved 'ग' instead of resurrecting script switch
+    expect(app.store.getState().script).toBe('deva');
+    expect(app.store.getState().sections[0]?.avartans[0]?.beats[1]?.swaras[0]).toMatchObject({
+      raw: 'ग',
+    });
+  });
+
+  it('force-syncs focused MetadataBar swara editor (#metaAaroh) on Undo and Redo', () => {
+    clickButton('.meta-details-toggle');
+    const aaroh = document.querySelector<HTMLElement>('#metaAaroh')!;
+    aaroh.focus();
+    aaroh.textContent = 'सा रे ग';
+    aaroh.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    aaroh.blur();
+    expect(app.store.getState().meta.aaroh).toBe('सा रे ग');
+
+    aaroh.focus();
+    aaroh.textContent = 'सा रे ग म';
+    aaroh.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    aaroh.blur();
+    expect(app.store.getState().meta.aaroh).toBe('सा रे ग म');
+
+    // Keep focus inside #metaAaroh while triggering Undo/Redo
+    aaroh.focus();
+    expect(document.activeElement).toBe(aaroh);
+    clickButton('#btnUndo');
+    expect(app.store.getState().meta.aaroh).toBe('सा रे ग');
+    expect(aaroh.textContent).toBe('सा रे ग');
+
+    clickButton('#btnRedo');
+    expect(app.store.getState().meta.aaroh).toBe('सा रे ग म');
+    expect(aaroh.textContent).toBe('सा रे ग म');
+  });
+
+  it('rebinds active Swar Vistar (pinnedTopElement) cell across GridView.render()', () => {
+    const restoreBtn = document.querySelector<HTMLButtonElement>(
+      'button[data-restore-preset="swar-vistar"]',
+    )!;
+    restoreBtn.click();
+
+    const vistarCell = document.querySelector<HTMLElement>(
+      '.pinned-swar-vistar-container .freeform-line[data-field="swaras"]',
+    )!;
+    expect(vistarCell).not.toBeNull();
+    vistarCell.focus();
+    expect(app.selection.getActiveDescriptor()?.el).toBe(vistarCell);
+
+    // Trigger GridView.render() by adding a new section
+    clickButton('button[data-preset-id="antara"]');
+
+    const active = app.selection.getActiveDescriptor();
+    expect(active).not.toBeNull();
+    expect(active?.mode).toBe('freeform');
+    expect(active?.el.isConnected).toBe(true);
+    expect(
+      document.querySelector('.pinned-swar-vistar-container')?.contains(active?.el ?? null),
+    ).toBe(true);
+  });
+
+  it('blocks Group/Meend on freeform lyric cells with warning toast without mutating state', () => {
+    const restoreBtn = document.querySelector<HTMLButtonElement>(
+      'button[data-restore-preset="swar-vistar"]',
+    )!;
+    restoreBtn.click();
+
+    const vistarLyric = document.querySelector<HTMLElement>(
+      '.pinned-swar-vistar-container .cell-lyric[data-field="lyric"]',
+    )!;
+    vistarLyric.focus();
+    vistarLyric.textContent = 'आलाप शब्द';
+    vistarLyric.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    selectNodeText(vistarLyric.firstChild!);
+
+    clickButton('#btnGroup');
+    expect(document.querySelector('.toast-message')?.textContent).toContain('metered beat cells');
+    expect(vistarLyric.querySelector('.swara-group')).toBeNull();
+    expect(app.store.getState().sections[0]?.freeformLines?.[0]?.lyric).toBe('आलाप शब्द');
+  });
+
+  it('preserves multi-note selection across consecutive modifier clicks (Komal then Mandra)', () => {
+    const beat0 = getBeatSwara(0);
+    beat0.focus();
+    beat0.textContent = 'रे ग';
+    selectNodeText(beat0.firstChild!);
+
+    clickButton('#btnMod_komal');
+    let notes = beat0.querySelectorAll('.swara-note');
+    expect(notes.length).toBe(2);
+    expect(notes[0]?.getAttribute('data-alteration')).toBe('komal');
+    expect(notes[1]?.getAttribute('data-alteration')).toBe('komal');
+
+    // Without re-selecting manually, click Mandra immediately
+    clickButton('#btnMod_mandra');
+    notes = beat0.querySelectorAll('.swara-note');
+    expect(notes.length).toBe(2);
+    expect(notes[0]?.getAttribute('data-alteration')).toBe('komal');
+    expect(notes[0]?.getAttribute('data-octave')).toBe('-1');
+    expect(notes[1]?.getAttribute('data-alteration')).toBe('komal');
+    expect(notes[1]?.getAttribute('data-octave')).toBe('-1');
+  });
 });

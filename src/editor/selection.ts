@@ -82,6 +82,10 @@ export class EditorSelectionService implements SelectionService {
     return this.activeCell;
   }
 
+  getStoredActiveDescriptor(): ActiveCellDescriptor | null {
+    return this.activeCell;
+  }
+
   getActiveSwaraElement(): HTMLElement | null {
     const desc = this.getActiveDescriptor();
     if (!desc || desc.field !== 'swaras') {

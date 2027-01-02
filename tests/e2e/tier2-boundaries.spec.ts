@@ -457,6 +457,7 @@ test.describe('Tier 2 — Boundaries, Security & Bug Regressions', () => {
 
     await app.titleInput.fill('First Title');
     await app.titleInput.blur();
+    await app.extendedMetaToggle.click();
     await app.ragaInput.fill('Darbari');
     await app.ragaInput.blur();
     await app.sectionTitleInput(0).fill('स्थायी मुख्य');

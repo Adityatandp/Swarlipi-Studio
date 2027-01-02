@@ -192,12 +192,10 @@ export class GridView {
           }),
         );
       }
-      this.pinnedTopElement.hidden = false;
-    } else {
-      this.pinnedTopElement.hidden = false;
     }
+    this.pinnedTopElement.hidden = false;
     this.legendContainer.hidden = !showLegend;
-    this.cellController.rebindActiveCell(this.element);
+    this.cellController.rebindActiveCell(this.pinnedTopElement.parentElement ?? this.element);
   }
 
   private buildAddSectionBar(): HTMLElement {
@@ -769,6 +767,7 @@ export class GridView {
   }
 
   private addSection(preset: SectionPreset): void {
+    this.cellController.commitDirtyCell();
     const doc = this.store.getState();
     if (preset.pinnedTop) {
       const existing = doc.sections.find((s) => isSwarVistarSection(s));
@@ -808,6 +807,7 @@ export class GridView {
   }
 
   private moveSection(sectionId: string, delta: -1 | 1): void {
+    this.cellController.commitDirtyCell();
     this.store.dispatch(
       (doc) => {
         const idx = doc.sections.findIndex((s) => s.id === sectionId);
@@ -829,6 +829,7 @@ export class GridView {
   }
 
   private async deleteSection(sectionId: string, title: string): Promise<void> {
+    this.cellController.commitDirtyCell();
     const current = this.store.getState();
     if (current.sections.length <= 1) {
       this.toast('A composition must have at least one section.', 'warning');
@@ -852,6 +853,7 @@ export class GridView {
   }
 
   private addLine(sectionId: string, beats: number): void {
+    this.cellController.commitDirtyCell();
     this.store.dispatch(
       (doc) => {
         const sec = doc.sections.find((s) => s.id === sectionId);
@@ -868,6 +870,7 @@ export class GridView {
   }
 
   private insertLineAfter(sectionId: string, afterIdx: number): void {
+    this.cellController.commitDirtyCell();
     const taal = resolveActiveTaal(this.store.getState(), this.taals);
     this.store.dispatch(
       (doc) => {
@@ -887,6 +890,7 @@ export class GridView {
   }
 
   private duplicateLine(sectionId: string, lineId: string): void {
+    this.cellController.commitDirtyCell();
     this.store.dispatch(
       (doc) => {
         const sec = doc.sections.find((s) => s.id === sectionId);
@@ -934,6 +938,7 @@ export class GridView {
   }
 
   private moveLine(sectionId: string, idx: number, delta: -1 | 1): void {
+    this.cellController.commitDirtyCell();
     this.store.dispatch(
       (doc) => {
         const sec = doc.sections.find((s) => s.id === sectionId);
@@ -957,6 +962,7 @@ export class GridView {
   }
 
   private deleteLine(sectionId: string, lineId: string): void {
+    this.cellController.commitDirtyCell();
     const doc = this.store.getState();
     const sec = doc.sections.find((s) => s.id === sectionId);
     if (!sec) return;

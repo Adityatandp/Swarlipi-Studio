@@ -317,6 +317,7 @@ export function createStudioApp(
   plugins.register(
     createBuiltinFileIoPlugin({
       onBeforeSave: () => cellController.commitDirtyCell(),
+      onBeforeOpen: () => cellController.commitDirtyCell(),
       confirmReplace: (currentTitle, nextTitle) =>
         modalManager.confirm({
           title: 'Replace Current Composition?',
@@ -387,7 +388,12 @@ export function createStudioApp(
   const unsubStore = store.subscribe((doc, meta) => {
     header.setScript(doc.script);
     header.setHistoryState(store.canUndo(), store.canRedo());
-    metadataBar.syncFromDocument(doc);
+    const forceMetaSync =
+      meta.historyAction === 'undo' ||
+      meta.historyAction === 'redo' ||
+      meta.historyAction === 'reset' ||
+      meta.reason === 'script:change';
+    metadataBar.syncFromDocument(doc, forceMetaSync);
 
     const isMetaEdit = meta.reason.startsWith('meta:');
     if (meta.reason === 'pref:legend') {

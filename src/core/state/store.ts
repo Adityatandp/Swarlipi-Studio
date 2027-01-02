@@ -124,8 +124,11 @@ export class DocumentStore {
     }
 
     const nextSnap = JSON.stringify(nextDoc);
+    const baselineSnap = this.currentSnapshot || this.history[this.historyIndex]?.snapshot || '';
 
-    if (nextSnap === this.currentSnapshot) {
+    if (nextSnap === baselineSnap) {
+      this.current = cloneDocument(this.history[this.historyIndex]?.doc ?? nextDoc);
+      this.currentSnapshot = baselineSnap;
       return cloneDocument(this.current);
     }
 

@@ -130,12 +130,14 @@ export const CHROMATIC_KEYS = [
 ] as const;
 
 export const SECTION_PRESET_PATTERNS = {
+  swarVistar: /swar\s*vistar|स्वर\s*विस्तार/i,
+  palta: /palta|पलटा/i,
   sthayi: /sthayi|स्थायी/i,
   antara: /antara|अंतरा/i,
   sanchari: /sanchari|संचारी/i,
   abhog: /abhog|आभोग/i,
-  mukhda: /mukhda|मुखड़ा/i,
   alaap: /alaap|आलाप/i,
+  alaapTaal: /alaap.*taal|आलाप.*तालबद्ध/i,
   taan: /taan|तान/i,
   toda: /toda|तोड़ा/i,
   tihai: /tihai|तिहाई/i,
@@ -207,8 +209,8 @@ export function createAppLocators(page: Page) {
     tanpuraVolumeSlider: page.getByLabel(/tanpura\s*volume|volume/i).first(),
 
     // Core Metadata Fields
-    titleInput: page.getByLabel(/^(composition\s+)?title$/i).first(),
-    ragaInput: page.getByLabel(/^raga\b|^राग/i).first(),
+    titleInput: page.getByLabel(/^(raga\s+name\s*\/\s*sheet\s+|composition\s+)?title$/i).first(),
+    ragaInput: page.getByRole('textbox', { name: /^raga$|^राग$/i }).first(),
     taalSelect: page.getByLabel(/^taal\b|^ताल/i).first(),
     layaInput: page.getByLabel(/^laya\b|^लय|^tempo/i).first(),
     composerInput: page.getByLabel(/^composer\b|^रचयिता|^bandish\s*by/i).first(),
@@ -228,7 +230,6 @@ export function createAppLocators(page: Page) {
     vadiInput: page.getByLabel(/^vadi\b|वादी/i).first(),
     samvadiInput: page.getByLabel(/samvadi|संवादी/i).first(),
     samayInput: page.getByLabel(/samay|time\s*of\s*day|समय/i).first(),
-    scaleInput: page.getByLabel(/^scale\b|tonic|pitch\s*sa/i).first(),
     formInput: page.getByLabel(/^form\b|genre|style/i).first(),
     bpmInput: page.getByLabel(/\bbpm\b/i).first(),
 

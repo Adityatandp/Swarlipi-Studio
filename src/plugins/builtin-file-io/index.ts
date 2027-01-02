@@ -97,6 +97,7 @@ export function downloadBlobFile(
 
 export interface BuiltinFileIoPluginOptions {
   onBeforeSave?: () => void;
+  onBeforeOpen?: () => void;
   confirmReplace?: (currentTitle: string, nextTitle: string) => Promise<boolean>;
   revokeDelayMs?: number;
 }
@@ -135,6 +136,7 @@ export function createBuiltinFileIoPlugin(
 
       const handleFileSelected = async (file: File | undefined) => {
         if (!file) return;
+        options.onBeforeOpen?.();
 
         if (file.size > MAX_DOCUMENT_BYTES) {
           ctx.toast(

@@ -53,17 +53,17 @@ test.describe('Tier 1 — Core Feature Coverage', () => {
     const app = await openApp(page);
 
     await app.titleInput.fill('Bageshri Drut Khayal');
-    await app.ragaInput.fill('Bageshri');
     await app.layaInput.fill('Drut (180 BPM)');
     await app.composerInput.fill('Traditional');
 
     await expect(app.titleInput).toHaveValue('Bageshri Drut Khayal');
-    await expect(app.ragaInput).toHaveValue('Bageshri');
     await expect(app.layaInput).toHaveValue('Drut (180 BPM)');
     await expect(app.composerInput).toHaveValue('Traditional');
 
     await app.extendedMetaToggle.click();
     await expect(app.thaatInput).toBeVisible();
+    await app.ragaInput.fill('Bageshri');
+    await expect(app.ragaInput).toHaveValue('Bageshri');
 
     await app.thaatInput.fill('Kafi');
     await app.aarohInput.fill('नि़ सा ग॒ म ध नि सां');
@@ -72,14 +72,13 @@ test.describe('Tier 1 — Core Feature Coverage', () => {
     await app.vadiInput.fill('Ma');
     await app.samvadiInput.fill('Sa');
     await app.samayInput.fill('Second prahar of night');
-    await app.scaleInput.selectOption('C#');
     await app.formInput.selectOption('Khayal (Madhya / Drut)');
     await app.bpmInput.fill('180');
 
     await expect(app.thaatInput).toHaveValue('Kafi');
     await expect(app.formInput).toHaveValue('Khayal (Madhya / Drut)');
-    await expect(app.vadiInput).toHaveValue('Ma');
-    await expect(app.samvadiInput).toHaveValue('Sa');
+    await expect(app.vadiInput).toHaveText('Ma');
+    await expect(app.samvadiInput).toHaveText('Sa');
     await expect(app.bpmInput).toHaveValue('180');
 
     monitor.assertClean();
@@ -136,11 +135,11 @@ test.describe('Tier 1 — Core Feature Coverage', () => {
     }
     await expect(app.sectionBlocks).toHaveCount(1);
 
-    // Add Antara and Mukhda presets
+    // Add Antara and Taan presets
     await app.sectionPresetButton(SECTION_PRESET_PATTERNS.antara).click();
     await expect(app.sectionBlocks).toHaveCount(2);
 
-    await app.sectionPresetButton(SECTION_PRESET_PATTERNS.mukhda).click();
+    await app.sectionPresetButton(SECTION_PRESET_PATTERNS.taan).click();
     await expect(app.sectionBlocks).toHaveCount(3);
 
     // Rename section 2
@@ -149,17 +148,22 @@ test.describe('Tier 1 — Core Feature Coverage', () => {
     await titleInput.blur();
     await expect(app.sectionTitleInput(1)).toHaveValue('अंतरा भाग 1');
 
-    // Add free-time Alaap section (no forced beat grid / Sam/Khali symbols)
-    await app.sectionPresetButton(SECTION_PRESET_PATTERNS.alaap).click();
+    // Add free-time Palta section (no forced beat grid / Sam/Khali symbols)
+    await app.sectionPresetButton(SECTION_PRESET_PATTERNS.palta).click();
     await expect(app.sectionBlocks).toHaveCount(4);
     await expect(app.freeformLine(3, 0)).toBeVisible();
     await expect(app.symbolCells(3, 0)).toHaveCount(0);
 
-    // Delete added Mukhda section
+    // Add metered Aalap with Taal section
+    await app.sectionPresetButton(SECTION_PRESET_PATTERNS.alaapTaal).click();
+    await expect(app.sectionBlocks).toHaveCount(5);
+    await expect(app.beatCells(4, 0)).toHaveCount(16);
+
+    // Delete added Taan section
     await app.deleteSectionButton(2).click();
     await expect(app.dialog).toBeVisible();
     await app.dialog.getByRole('button', { name: /^delete section$/i }).click();
-    await expect(app.sectionBlocks).toHaveCount(3);
+    await expect(app.sectionBlocks).toHaveCount(4);
 
     monitor.assertClean();
   });
@@ -452,6 +456,7 @@ test.describe('Tier 1 — Core Feature Coverage', () => {
     let app = await openApp(page);
 
     await app.titleInput.fill('Persist Test Bandish');
+    await app.extendedMetaToggle.click();
     await app.ragaInput.fill('Yaman');
     await focusCell(app.swaraCell(0, 0, 1));
     await app.swaraButton('प').click();
@@ -466,6 +471,7 @@ test.describe('Tier 1 — Core Feature Coverage', () => {
     app = await openApp(page);
 
     await expect(app.titleInput).toHaveValue('Persist Test Bandish');
+    await app.extendedMetaToggle.click();
     await expect(app.ragaInput).toHaveValue('Yaman');
     await expect(app.swaraCell(0, 0, 1)).toContainText('प');
     await expect(app.lyricCell(0, 0, 1)).toContainText('ए');
@@ -480,6 +486,7 @@ test.describe('Tier 1 — Core Feature Coverage', () => {
     const app = await openApp(page);
 
     await app.titleInput.fill('Save Open Roundtrip');
+    await app.extendedMetaToggle.click();
     await app.ragaInput.fill('Bhupali');
     await selectTaal(
       app,

@@ -149,7 +149,7 @@ export class CellController {
 
   /** Reattach activeCell.el after a grid DOM rebuild, or clear it if the cell was removed. */
   rebindActiveCell(root?: HTMLElement | null): void {
-    const active = this.selection.getActiveDescriptor();
+    const active = this.selection.getStoredActiveDescriptor();
     if (!active || active.mode === 'meta' || active.el.isConnected) {
       return;
     }
@@ -827,6 +827,16 @@ export class CellController {
       return;
     }
 
+    const preStart = document.createRange();
+    preStart.selectNodeContents(desc.el);
+    preStart.setEnd(range.startContainer, range.startOffset);
+    const startOffset = preStart.toString().length;
+
+    const preEnd = document.createRange();
+    preEnd.selectNodeContents(desc.el);
+    preEnd.setEnd(range.endContainer, range.endOffset);
+    const endOffset = preEnd.toString().length;
+
     const fragment = range.extractContents();
     const temp = document.createElement('div');
     temp.appendChild(fragment);
@@ -841,6 +851,7 @@ export class CellController {
     const rendered = renderAstFragment(normalizeAst(transformed));
     range.insertNode(rendered);
     this.normalizeAndCommitCell(desc);
+    this.restoreSelectionRange(desc.el, startOffset, endOffset);
   }
 
   private mapNotesDeep(
@@ -959,6 +970,14 @@ export class CellController {
       const active = this.selection.getActiveDescriptor();
       if (!active || !active.el.isConnected) {
         this.toast('Select a swara or lyric cell first.', 'warning');
+        return false;
+      }
+      if (active.field === 'lyric' && active.mode === 'freeform') {
+        const label = kind === 'group' ? 'Group' : 'Meend';
+        this.toast(
+          `${label} on lyrics is only supported in metered beat cells, not freeform lines.`,
+          'warning',
+        );
         return false;
       }
       desc = active;
@@ -1320,6 +1339,43 @@ export class CellController {
 
     range.selectNodeContents(container);
     range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  private restoreSelectionRange(
+    container: HTMLElement,
+    startOffset: number,
+    endOffset: number,
+  ): void {
+    const sel = window.getSelection();
+    if (!sel) {
+      return;
+    }
+    const totalLen = (container.textContent ?? '').length;
+    const clampedStart = Math.max(0, Math.min(totalLen, startOffset));
+    const clampedEnd = Math.max(clampedStart, Math.min(totalLen, endOffset));
+
+    const locate = (target: number): { node: Node; offset: number } => {
+      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+      let remaining = target;
+      let node = walker.nextNode();
+      while (node) {
+        const len = node.nodeValue?.length ?? 0;
+        if (remaining <= len) {
+          return { node, offset: remaining };
+        }
+        remaining -= len;
+        node = walker.nextNode();
+      }
+      return { node: container, offset: container.childNodes.length };
+    };
+
+    const startPos = locate(clampedStart);
+    const endPos = locate(clampedEnd);
+    const range = document.createRange();
+    range.setStart(startPos.node, startPos.offset);
+    range.setEnd(endPos.node, endPos.offset);
     sel.removeAllRanges();
     sel.addRange(range);
   }

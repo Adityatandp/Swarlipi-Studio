@@ -969,6 +969,8 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
         const sheet =
           options.getSheetElement?.() ?? document.querySelector<HTMLElement>('.sheet-paper');
         const applied: string[] = [];
+        const hiddenDetailsEls: HTMLElement[] = [];
+        const hiddenAlaapEls: HTMLElement[] = [];
         if (sheet) {
           if (!active.showGridBorders) {
             sheet.classList.add('pdf-no-grid-borders');
@@ -982,6 +984,35 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
             sheet.classList.add('pdf-auto-fit');
             applied.push('pdf-auto-fit');
           }
+          if (!active.showDetails) {
+            sheet.classList.add('pdf-hide-details');
+            applied.push('pdf-hide-details');
+          } else {
+            sheet.querySelectorAll<HTMLElement>('.meta-details[hidden]').forEach((el) => {
+              el.removeAttribute('hidden');
+              hiddenDetailsEls.push(el);
+            });
+          }
+          if (!active.showLegend) {
+            sheet.classList.add('pdf-hide-legend');
+            applied.push('pdf-hide-legend');
+          }
+          if (!active.showTheka) {
+            sheet.classList.add('pdf-hide-theka');
+            applied.push('pdf-hide-theka');
+          }
+          if (!active.showAlaap) {
+            sheet.querySelectorAll<HTMLElement>('.section-block').forEach((sec) => {
+              const titleText =
+                sec.querySelector('.section-title-print')?.textContent?.trim().toLowerCase() ?? '';
+              const isPalta = /palta|पलटा/.test(titleText);
+              const isAlaapTitle = /alaap|आलाप|swar vistar|स्वर विस्तार/.test(titleText);
+              if (!isPalta && isAlaapTitle) {
+                sec.classList.add('pdf-hide-alaap');
+                hiddenAlaapEls.push(sec);
+              }
+            });
+          }
         }
         let cleaned = false;
         const cleanup = () => {
@@ -994,6 +1025,8 @@ export function createBuiltinPdfPlugin(options: BuiltinPdfPluginOptions = {}): S
           if (sheet) {
             applied.forEach((cls) => sheet.classList.remove(cls));
           }
+          hiddenDetailsEls.forEach((el) => el.setAttribute('hidden', ''));
+          hiddenAlaapEls.forEach((el) => el.classList.remove('pdf-hide-alaap'));
         };
         if (typeof window !== 'undefined') {
           window.addEventListener('afterprint', cleanup, { once: true });
