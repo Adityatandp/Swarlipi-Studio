@@ -488,12 +488,12 @@ export class MetadataBar {
     }
   }
 
-  syncFromDocument(doc: SwarlipiDocument): void {
+  syncFromDocument(doc: SwarlipiDocument, force = false): void {
     const activeEl = document.activeElement;
 
     for (const [key, input] of this.stringInputs.entries()) {
       const val = doc.meta[key] ?? '';
-      if (activeEl !== input) {
+      if (force || activeEl !== input) {
         input.value = val;
       }
       const printEl = this.stringPrints.get(key);
@@ -512,20 +512,20 @@ export class MetadataBar {
     }
 
     const formVal = doc.meta.form ?? '';
-    if (activeEl !== this.formSelect) {
+    if (force || activeEl !== this.formSelect) {
       this.formSelect.value = formVal;
     }
     this.formPrint.textContent = formVal;
 
     const bpmStr = doc.meta.tempoBpm !== undefined ? String(doc.meta.tempoBpm) : '';
-    if (activeEl !== this.bpmInput) {
+    if (force || activeEl !== this.bpmInput) {
       this.bpmInput.value = bpmStr;
     }
     this.bpmPrint.textContent = bpmStr ? `${bpmStr} BPM` : '';
 
     for (const [key, editorEl] of this.swaraMetaEditors.entries()) {
       editorEl.lang = doc.script === 'deva' ? 'hi' : 'en';
-      if (activeEl === editorEl) {
+      if (!force && activeEl === editorEl) {
         continue;
       }
       const astKey = `${key}Ast` as MetaSwaraAstKey;
@@ -693,6 +693,7 @@ export class MetadataBar {
   }
 
   private handleTaalSelection(nextTaalId: string): void {
+    this.cellController?.commitDirtyCell();
     const targetTaal = this.taals.get(nextTaalId);
     if (!targetTaal) {
       return;

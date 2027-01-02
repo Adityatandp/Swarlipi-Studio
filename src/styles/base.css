@@ -106,7 +106,8 @@ svg {
 
   .btn-icon,
   .keypad-btn,
-  .line-action-btn {
+  .line-action-btn,
+  .row-size-btn {
     min-width: 44px;
     min-height: 44px;
   }

@@ -281,6 +281,15 @@
   page-break-after: always !important;
 }
 
+@media print {
+  .pdf-hide-details .meta-details,
+  .pdf-hide-legend .notation-legend,
+  .pdf-hide-theka .cell-theka,
+  .pdf-hide-alaap {
+    display: none !important;
+  }
+}
+
 .pdf-export-mode input,
 .pdf-export-mode select,
 .pdf-export-stage input,

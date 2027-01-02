@@ -12,9 +12,9 @@ An offline-capable, production web studio for writing, formatting, practicing, a
 - **Click-Order-Invariant Modifier Stacking:** Tivra hairline tick (inner) → Taar / Ati-Taar dot (outer) → Ornament → Meend arc above; Komal horizontal bar (inner) → Mandra / Ati-Mandra dot (outer) → Matra Group crescent (*Ardhachandra*) below.
 - **14 Built-in Taals with Optional Theka Row:** Teentaal, Ektaal, Jhaptaal, Rupak, Dadra, Keherwa, Dhamar, Chautaal, Ada Chautaal, Deepchandi, Tilwada, Sultaal, Bhajani, and Jhoomra — plus optional 8+8 split view for narrow/mobile layouts.
 - **Live Script Transliteration:** Segmented pill toggles non-destructively between **Devanagari** (`अ`: `सा रे ग म प ध नि`), **Roman Full** (`Sa`: `Sa Re Ga Ma Pa Dha Ni`), and **Roman Compact** (`S`: `S R G M P D N`).
-- **Ornaments & Free-Time Alaap:** Pre/Post modifier-aware Kan grace notes, Matra Groups, cross-beat SVG Meend glide arcs, Khatka `( )`, Andolan `~`, Gamak `≈`, Avagraha `ऽ`, Sustain `-`, and unmetered **Alaap** sections.
+- **Ornaments & Composition Sections:** Pre/Post modifier-aware Kan grace notes, Matra Groups, cross-beat SVG Meend glide arcs, Khatka `( )`, Andolan `~`, Gamak `≈`, Avagraha `ऽ`, Sustain `-`, plus **Swar Vistar** (pinned freeform), **Palta** (freeform), and **Aalap with Taal** (metered) section presets.
 - **Built-in Tanpura Drone:** Web Audio API shruti drone across all 12 chromatic keys (`C`–`B`, including `B` = `246.94 Hz`) with traditional just-intonation tunings (`Sa–Pa`, `Sa–Ma`, `Sa–Ni`), volume slider, `Alt+T` toggle, and persisted preferences.
-- **Dual Print & PDF Export:** Crisp vector browser print (`@media print`) plus direct A4 landscape `.pdf` download via lazy-loaded `html2canvas-pro` and `jspdf` using an off-screen `1050px` fixed-width stage, `document.fonts.ready`, white background fill, row break protection, and `Page i of N` footers.
+- **Dual Print & PDF Export:** Crisp vector browser print (`@media print`) plus direct `.pdf` download (A4 Portrait `794px` stage default, configurable via the **PDF & Page Setup** modal for Portrait/Landscape, A4/Letter/Legal, Split 8+8, and PNG/JPEG) via lazy-loaded `html2canvas-pro` and `jspdf` with `document.fonts.ready`, white background fill, row break protection, and `Page i of N` footers.
 - **Safe `.swarlipi` File I/O & Offline PWA:** Validated v2 JSON save/open with inert `DOMParser` allowlist migration for legacy v1 `.swarlipi` files (and `localStorage` `v3 → v4` migration), self-hosted **Inter** & **Noto Sans Devanagari** fonts, local app icons, and a precached Service Worker.
 - **Full Accessibility & Undo Safety:** ARIA-labeled controls, dialogs with focus traps and `Escape` close, touch-friendly line actions, Taal-switch truncation confirmation modal, and undo history covering cells, metadata, section titles, and taal changes.
 
@@ -44,7 +44,7 @@ An offline-capable, production web studio for writing, formatting, practicing, a
 | `Alt + T` | Toggle Tanpura drone |
 | `Ctrl/Cmd + S` | Save `.swarlipi` project file |
 | `Ctrl/Cmd + O` | Open `.swarlipi` project file |
-| `Ctrl/Cmd + P` | Print notation (vector A4 landscape) |
+| `Ctrl/Cmd + P` | Print notation (vector A4 portrait default, configurable via Page Setup) |
 | `Esc` | Close active modal dialog |
 
 ---
@@ -63,7 +63,7 @@ An offline-capable, production web studio for writing, formatting, practicing, a
 ## Print & PDF Export Guide
 
 - **Print (`Ctrl/Cmd + P`):** Uses native browser vector rendering via `src/styles/print.css` — sharp typography at any zoom, hidden chrome/placeholders/selection highlights, wrapped metadata values, and `break-inside: avoid` on every avartan and legend block.
-- **Export PDF:** Lazily loads `html2canvas-pro` and `jspdf` on demand (keeping the initial bundle small), awaits `document.fonts.ready`, renders a cloned `1050px` fixed-width stage with white backing before JPEG encoding, recalculates cross-beat Meend SVG overlays, preserves section header + first row grouping, and stamps `Swarlipi Studio` / `Page i of N` footers. Toggle **Legend** in the metadata strip to include a Bhatkhande symbol key.
+- **Export PDF:** Opens the **PDF & Page Setup** modal (Portrait/Landscape, A4/Letter/Legal, Split 8+8, PNG/JPEG, visibility toggles), lazily loads `html2canvas-pro` and `jspdf` on demand, awaits `document.fonts.ready`, renders a cloned fixed-width stage (`794px` for A4 Portrait) with white backing before encoding, recalculates cross-beat Meend SVG overlays, preserves section header + first row grouping, and stamps `Swarlipi Studio` / `Page i of N` footers. Toggle **Legend** in the metadata strip to include a Bhatkhande symbol key.
 
 ---
 

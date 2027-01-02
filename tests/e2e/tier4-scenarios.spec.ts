@@ -30,7 +30,6 @@ test.describe('Tier 4 — Real-World Musician Acceptance Scenarios', () => {
 
     // Metadata
     await app.titleInput.fill('राग यमन — छोटा ख्याल (सैंपल)');
-    await app.ragaInput.fill('Yaman (कल्याण थाट)');
     await app.layaInput.fill('मध्य लय (Madhya, 120 BPM)');
 
     const teentaal = TAAL_SPECS.find((t) => t.id === 'teentaal')!;
@@ -38,7 +37,7 @@ test.describe('Tier 4 — Real-World Musician Acceptance Scenarios', () => {
     await expectTaalSymbols(app, 0, 0, teentaal);
 
     await app.extendedMetaToggle.click();
-    await app.scaleInput.selectOption('C#');
+    await app.ragaInput.fill('Yaman (कल्याण थाट)');
     await app.aarohInput.fill('नि़ रे ग म॑ ध नि सां');
     await app.avarohInput.fill('सां नि ध प म॑ ग रे सा');
 
@@ -173,6 +172,7 @@ test.describe('Tier 4 — Real-World Musician Acceptance Scenarios', () => {
     const app = await openApp(page);
 
     await app.titleInput.fill('राग भैरवी — रूपक बंदिश');
+    await app.extendedMetaToggle.click();
     await app.ragaInput.fill('Bhairavi (भैरवी थाट)');
     await app.layaInput.fill('विलंबित-मध्य (84 BPM)');
 
@@ -266,6 +266,7 @@ test.describe('Tier 4 — Real-World Musician Acceptance Scenarios', () => {
     const app = await openApp(page);
 
     await app.titleInput.fill('Raga Bhairav — Ektaal Bandish: Morning/1');
+    await app.extendedMetaToggle.click();
     await app.ragaInput.fill('Bhairav (भैरव थाट)');
 
     const ektaal = TAAL_SPECS.find((t) => t.id === 'ektaal')!;
@@ -325,8 +326,8 @@ test.describe('Tier 4 — Real-World Musician Acceptance Scenarios', () => {
       app.swaraCell(0, 1, 11).locator('.swara-note[data-alteration="tivra"][data-octave="1"]'),
     ).toHaveText('म');
 
-    // Add Mukhda section & exercise Undo/Redo
-    await app.sectionPresetButton(SECTION_PRESET_PATTERNS.mukhda).click();
+    // Add Taan section & exercise Undo/Redo
+    await app.sectionPresetButton(SECTION_PRESET_PATTERNS.taan).click();
     await expect(app.sectionBlocks).toHaveCount(2);
     await page.keyboard.press('ControlOrMeta+z');
     await expect(app.sectionBlocks).toHaveCount(1);
@@ -387,8 +388,8 @@ test.describe('Tier 4 — Real-World Musician Acceptance Scenarios', () => {
     await app.swaraButton('सा').click();
     await expect(app.deleteLineButton(0, 0)).toBeVisible();
 
-    // Add unmetered free-time Alaap section
-    await app.sectionPresetButton(SECTION_PRESET_PATTERNS.alaap).click();
+    // Add unmetered free-time Palta section
+    await app.sectionPresetButton(SECTION_PRESET_PATTERNS.palta).click();
     const alaap = app.freeformLine(1, 0);
     await expect(alaap).toBeVisible();
     await focusCell(alaap);

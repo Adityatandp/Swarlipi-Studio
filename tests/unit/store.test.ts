@@ -151,4 +151,51 @@ describe('DocumentStore Undo/Redo & EventBus', () => {
     bus.emit('ping', 3);
     expect(received).toEqual([1, 10, 100]);
   });
+
+  it('reverting a history:none edit back to original state then pushing preserves redo tail', () => {
+    const initial = createBlankDocument({ meta: { title: 'Base' } });
+    const store = new DocumentStore(initial);
+
+    store.dispatch(
+      (doc) => {
+        doc.meta.title = 'Second';
+        return doc;
+      },
+      { history: 'push', reason: 'test:second' },
+    );
+
+    expect(store.undo()).toBe(true);
+    expect(store.getState().meta.title).toBe('Base');
+    expect(store.canRedo()).toBe(true);
+
+    // Simulate typing in a dirty cell (history: 'none') and then backspacing back to 'Base'.
+    store.dispatch(
+      (doc) => {
+        doc.meta.title = 'Temp';
+        return doc;
+      },
+      { history: 'none', reason: 'cell:input' },
+    );
+    store.dispatch(
+      (doc) => {
+        doc.meta.title = 'Base';
+        return doc;
+      },
+      { history: 'none', reason: 'cell:input' },
+    );
+
+    // Committing the reverted cell must be a no-op: no duplicate undo step, redo tail preserved.
+    store.dispatch(
+      (doc) => {
+        doc.meta.title = 'Base';
+        return doc;
+      },
+      { history: 'push', reason: 'cell:commit' },
+    );
+
+    expect(store.canUndo()).toBe(false);
+    expect(store.canRedo()).toBe(true);
+    expect(store.redo()).toBe(true);
+    expect(store.getState().meta.title).toBe('Second');
+  });
 });

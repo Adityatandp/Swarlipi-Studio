@@ -206,7 +206,7 @@ export function initInstallPrompt(host: HTMLElement = document.body): () => void
       id: 'pwaInstallBanner',
       className: 'install-banner no-print',
       attrs: {
-        role: 'dialog',
+        role: 'region',
         'aria-label': 'Install Swarlipi Studio',
         'aria-live': 'polite',
       },

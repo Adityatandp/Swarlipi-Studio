@@ -209,8 +209,8 @@ test.describe('Tier 3 — Cross-Feature Combinations', () => {
     const app = await openApp(page);
 
     await app.titleInput.fill('Print Parity Composition');
-    await app.ragaInput.fill('Yaman (Kalyan Thaat — Evening)');
     await app.extendedMetaToggle.click();
+    await app.ragaInput.fill('Yaman (Kalyan Thaat — Evening)');
     await app.aarohInput.fill('नि़ रे ग म॑ ध नि सां');
 
     const beat1 = app.swaraCell(0, 0, 1);
